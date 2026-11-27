@@ -124,6 +124,9 @@ Switch it off or on at the top of the Members page.
 
 ## Try it in the Sandbox
 
+The [live demo](https://demo.txgold.money/pay-widget) has a membership widget to sign up to, with
+no account of your own.
+
 In the Sandbox, create a recurring widget and press **Simulate payment** on its page: a demo
 customer signs up and pays the first period. On the **Members** page, open the new member and use
 **Charge now** to take the next period's payment at once, rather than waiting a month. Tick

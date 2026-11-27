@@ -6,7 +6,8 @@ name: Demo site
 # Secret: AZURE_STATIC_WEB_APPS_API_TOKEN_DEMO, the Static Web App's deployment token. Until it is
 # set, the deploy job is skipped.
 # The API's settings (TXGOLD_KEY, TXGOLD_ACCOUNT_ID, DEMO_CUSTOMERS, DEMO_SESSION_SECRET) are the
-# Static Web App's application settings, set in Azure, never here.
+# Static Web App's application settings, set in Azure, never here. DEMO_WIDGETS (optional) names the
+# pay widget page's two Sandbox widgets: "giving:pw_...,membership:pw_...".
 
 on:
   push:

@@ -41,7 +41,7 @@ acts only on requests carrying the caller's tag. Rate limits apply per IP and pe
 
 | Route | Does |
 |---|---|
-| `GET /api/config` | The demo business and its demo customers' handles |
+| `GET /api/config` | The demo business, its demo customers' handles, and the pay widget page's widgets |
 | `POST /api/session` | A signed session token, sent back in `X-Demo-Session` |
 | `POST /api/requests` | Creates a request: `{ method, amount, memo?, customer?, handle? }`, `method` one of `app-request`, `web-checkout`, `in-app`, `till`, `invoice` |
 | `GET /api/requests/{id}` | The request, if it's this session's |
@@ -50,6 +50,26 @@ acts only on requests carrying the caller's tag. Rate limits apply per IP and pe
 | `GET /api/transactions` | The demo business's latest transactions |
 
 Every response carries `exchanges`: the Business API calls it made, with the signature shortened.
+
+## The pay widget page
+
+`/pay-widget` shows the [pay widget](https://docs.txgold.money/guides/pay-widget), which needs no
+code and no key. The page embeds two real Sandbox widgets of the demo business, as any site would:
+
+- **Giving:** a few amounts and Other, Once or Monthly, with a name and email;
+- **Membership:** one price, charged every month until cancelled.
+
+The widget's own **Simulate payment** button pays as a demo customer; `api/` takes no part. Beside
+the widget the page logs the messages the widget sends it (`txgold:ready`, `resize`, `paid`,
+`expired`), and shows the snippets: the `<iframe>`, the link, and the listener this page runs. It
+can also send `txgold:prefill`, as a site with a signed-in visitor would.
+
+To set it up, an Admin of the demo business creates the two widgets in the business portal, in the
+Sandbox, with these sites listed under **Where it may appear**: `https://demo.txgold.money`, and
+for local testing the dev server's address (`http://localhost:5173`). Then set `DEMO_WIDGETS`. Without
+it, the page says the widgets aren't available.
+
+The page's Content-Security-Policy allows frames from `https://pay-sandbox.txgold.money` only.
 
 ## When the Sandbox is down
 
@@ -84,6 +104,7 @@ demo customers. The key file is the one from the business portal.
    - `TXGOLD_ACCOUNT_ID`: your business account.
    - `DEMO_CUSTOMERS`: your demo customers, as `id:handle`, comma-separated.
    - `DEMO_SESSION_SECRET`: any 32 or more random characters.
+   - `DEMO_WIDGETS` (optional): the pay widget page's widgets, `giving:pw_...,membership:pw_...`.
 2. Start the API:
    ```sh
    cd api && npm install && npm start
@@ -110,6 +131,7 @@ including the API with the SDK from this repository. The deploy needs:
   token.
 - **Static Web App application settings:**
   - `TXGOLD_KEY`: the key file's JSON.
-  - `TXGOLD_ACCOUNT_ID`, `DEMO_CUSTOMERS` and `DEMO_SESSION_SECRET`, as above.
+  - `TXGOLD_ACCOUNT_ID`, `DEMO_CUSTOMERS` and `DEMO_SESSION_SECRET`, as above, and `DEMO_WIDGETS` if
+    the pay widget page is set up.
 
 Sandbox only: the API refuses to start with a key whose file says it's for production.

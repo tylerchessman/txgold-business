@@ -31,6 +31,9 @@ export function loadConfig(env = process.env) {
     sessionSecret = randomBytes(32).toString('hex'); // local only: sessions end when the host restarts
   }
 
+  const widgets = parseWidgets(env.DEMO_WIDGETS ?? '');
+  const widgetOrigin = parseWidgetOrigin(env.DEMO_WIDGET_ORIGIN || SANDBOX_WIDGET_ORIGIN);
+
   return {
     key,
     baseUrl: env.TXGOLD_BASE_URL || undefined, // a local Business API host; default: the Sandbox
@@ -38,7 +41,41 @@ export function loadConfig(env = process.env) {
     customers,
     sessionSecret,
     maxAmount: '5.00',
+    widgets,
+    widgetOrigin,
   };
+}
+
+/** Where Sandbox pay widgets are served. */
+export const SANDBOX_WIDGET_ORIGIN = 'https://pay-sandbox.txgold.money';
+
+/** The pay widget page's two widgets. Optional: without them the page says it isn't set up. */
+export const WIDGET_KINDS = ['giving', 'membership'];
+
+/** "giving:pw_...,membership:pw_..." -> { giving, membership }, each a widget id or null. */
+export function parseWidgets(text) {
+  const widgets = Object.fromEntries(WIDGET_KINDS.map((kind) => [kind, null]));
+  for (const part of text.split(',').map((p) => p.trim()).filter(Boolean)) {
+    const match = /^([a-z]+):(pw_[A-Za-z0-9]{16})$/.exec(part);
+    if (!match || !WIDGET_KINDS.includes(match[1]))
+      throw new Error(`DEMO_WIDGETS: "${part}" is not giving:pw_... or membership:pw_... (pw_ and 16 letters or digits).`);
+    widgets[match[1]] = match[2];
+  }
+  return widgets;
+}
+
+/** The widgets' origin: the Sandbox's, or for local testing an https or localhost origin. */
+export function parseWidgetOrigin(text) {
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    throw new Error(`DEMO_WIDGET_ORIGIN: "${text}" is not a URL.`);
+  }
+  const local = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  if ((url.protocol !== 'https:' && !local) || url.origin !== text.replace(/\/$/, ''))
+    throw new Error(`DEMO_WIDGET_ORIGIN: "${text}" must be an https origin (or http://localhost), with no path.`);
+  return url.origin;
 }
 
 /** "1000011:TxGDemo-Customer1,1000012:TxGDemo-Customer2" -> [{ index, accountId, handle }] */

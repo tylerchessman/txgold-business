@@ -4,6 +4,7 @@
 // If the Sandbox (or /api) doesn't answer, the page switches to the recorded run (replay.ts) for
 // the rest of the visit, and answers the call that failed from it: the click still works.
 import type { CreateBody, Replay } from './replay';
+import type { DemoWidgets } from './widget';
 
 export interface Exchange {
   method: string;
@@ -55,6 +56,8 @@ export interface DemoConfig {
   business: { accountId: string; accountName: string | null; displayName: string | null };
   customers: { index: number; handle: string }[];
   maxAmount: string;
+  /** The pay widget page's Sandbox widgets; absent in the recorded run. */
+  widgets?: DemoWidgets;
 }
 
 export interface ApiError {
