@@ -54,6 +54,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3  # a deploy uses it minutes later; old copies count toward the 0.5 GB Actions storage
           name: dotnet-dist
           path: dist/
 
