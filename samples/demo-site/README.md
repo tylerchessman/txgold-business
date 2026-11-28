@@ -65,9 +65,10 @@ the widget the page logs the messages the widget sends it (`txgold:ready`, `resi
 can also send `txgold:prefill`, as a site with a signed-in visitor would.
 
 To set it up, an Admin of the demo business creates the two widgets in the business portal, in the
-Sandbox, with these sites listed under **Where it may appear**: `https://demo.txgold.money`, and
-for local testing the dev server's address (`http://localhost:5173`). Then set `DEMO_WIDGETS`. Without
-it, the page says the widgets aren't available.
+Sandbox, with `https://demo.txgold.money` listed under **Where it may appear**. Then set
+`DEMO_WIDGETS`. Without it, the page says the widgets aren't available. The portal accepts only
+public `https` sites, so these widgets won't show inline on `localhost`: test the page locally
+against a stand-in widget, and with the real ones on the deployed site.
 
 The page's Content-Security-Policy allows frames from `https://pay-sandbox.txgold.money` only.
 
