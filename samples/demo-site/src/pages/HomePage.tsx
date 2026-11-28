@@ -44,6 +44,22 @@ export function HomePage() {
         ))}
       </ol>
 
+      <Link
+        to="/pay-widget"
+        className="group flex flex-col gap-1 rounded-xl border border-gold/50 bg-surface p-5 transition hover:border-gold hover:shadow-sm sm:flex-row sm:items-center sm:gap-6"
+        data-testid="pay-widget-card"
+      >
+        <span className="flex-1">
+          <span className="text-xs font-medium uppercase tracking-wide text-ink-faint">No code, no key</span>
+          <span className="mt-1 block text-lg font-semibold">A pay widget on your website</span>
+          <span className="mt-1 block text-sm text-ink-soft">
+            Set it up in the business portal and paste one line into your site: donations, tickets, dues, or a membership paid
+            every month. Try a real Sandbox widget here.
+          </span>
+        </span>
+        <ArrowRight className="h-5 w-5 shrink-0 text-ink transition group-hover:translate-x-0.5" />
+      </Link>
+
       <section className="max-w-3xl rounded-xl border border-line bg-surface p-5 text-sm text-ink-soft">
         <h2 className="mb-2 text-base font-semibold text-ink">What's real and what's simulated</h2>
         <ul className="list-disc space-y-1 pl-5">

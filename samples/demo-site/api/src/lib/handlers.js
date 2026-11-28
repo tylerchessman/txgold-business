@@ -65,6 +65,8 @@ export function createHandlers({ client, config, limiter, now = () => Date.now()
           customers: config.customers.map(({ index, handle }) => ({ index, handle })),
           maxAmount: config.maxAmount,
           methods: Object.fromEntries(Object.entries(METHODS).map(([name, m]) => [name, { minutes: m.minutes }])),
+          // The pay widget page: public widget ids, as any site embedding them shows
+          widgets: { origin: config.widgetOrigin, ...config.widgets },
         },
       };
     },

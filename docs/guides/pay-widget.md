@@ -185,6 +185,10 @@ Details are personal data, so only the Integration role sees them; the device ro
 
 ## Try it in the Sandbox
 
+To see one first, with no account, try the [live demo](https://demo.txgold.money/pay-widget): a
+real Sandbox widget inside a page, for a donation or a membership, with the events it sends the
+page and the snippets behind it.
+
 Sign in to the portal, choose the **Sandbox**, and create a widget there. Sandbox widgets live on
 `pay-sandbox.txgold.money` and take no real payments: instead of the TxGold app, the widget has a
 **Simulate payment** button that has a demo customer pay. Put the Sandbox snippet on a test page of

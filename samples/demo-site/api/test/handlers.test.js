@@ -5,7 +5,7 @@ import { TxGoldClient, signingKey } from '@txgold/business';
 import { createHandlers, timestampClock } from '../src/lib/handlers.js';
 import { RateLimiter, LIMITS, clientIp } from '../src/lib/limits.js';
 import { newSession, verifySession, tagFor } from '../src/lib/session.js';
-import { parseCustomers } from '../src/lib/config.js';
+import { SANDBOX_WIDGET_ORIGIN, parseCustomers, parseWidgetOrigin, parseWidgets } from '../src/lib/config.js';
 import { recordingFetch } from '../src/lib/wire.js';
 
 const SECRET = 'x'.repeat(40);
@@ -68,6 +68,8 @@ function setup(options = {}) {
     customers: parseCustomers('1000011:TxGDemo-Customer1,1000012:TxGDemo-Customer2'),
     sessionSecret: SECRET,
     maxAmount: '5.00',
+    widgets: parseWidgets('giving:pw_DemoGiving000001'),
+    widgetOrigin: SANDBOX_WIDGET_ORIGIN,
   };
   const handlers = createHandlers({ client, config, limiter: new RateLimiter(options.limits ?? LIMITS) });
   const { token, id } = newSession(SECRET);
@@ -200,6 +202,26 @@ test('config: the business, the customers by handle only, the cap', async () => 
   assert.equal(body.business.displayName, 'Demo Coffee Co');
   assert.deepEqual(body.customers, [{ index: 0, handle: 'TxGDemo-Customer1' }, { index: 1, handle: 'TxGDemo-Customer2' }]);
   assert.equal(body.maxAmount, '5.00');
+  assert.deepEqual(body.widgets, { origin: 'https://pay-sandbox.txgold.money', giving: 'pw_DemoGiving000001', membership: null });
+});
+
+test('DEMO_WIDGETS: optional, two known kinds, well-formed ids only', () => {
+  assert.deepEqual(parseWidgets(''), { giving: null, membership: null });
+  assert.deepEqual(parseWidgets(' membership:pw_DemoMembers00001 , giving:pw_DemoGiving000001 '), {
+    giving: 'pw_DemoGiving000001',
+    membership: 'pw_DemoMembers00001',
+  });
+  assert.throws(() => parseWidgets('giving:pw_short'), /DEMO_WIDGETS/);
+  assert.throws(() => parseWidgets('tickets:pw_DemoGiving000001'), /DEMO_WIDGETS/);
+  assert.throws(() => parseWidgets('giving:pw_DemoGiving00000-'), /DEMO_WIDGETS/);
+});
+
+test('DEMO_WIDGET_ORIGIN: https or localhost, an origin only', () => {
+  assert.equal(parseWidgetOrigin('https://pay-sandbox.txgold.money'), 'https://pay-sandbox.txgold.money');
+  assert.equal(parseWidgetOrigin('http://localhost:5199/'), 'http://localhost:5199');
+  assert.throws(() => parseWidgetOrigin('http://pay-sandbox.txgold.money'), /DEMO_WIDGET_ORIGIN/);
+  assert.throws(() => parseWidgetOrigin('https://pay-sandbox.txgold.money/w'), /DEMO_WIDGET_ORIGIN/);
+  assert.throws(() => parseWidgetOrigin('not a url'), /DEMO_WIDGET_ORIGIN/);
 });
 
 test('timestamps never repeat, even within a millisecond', () => {

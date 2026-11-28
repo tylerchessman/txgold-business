@@ -21,7 +21,8 @@ are coming; until then, your code polls (each example shows how).
 The [pay widget](/guides/pay-widget) puts a TxGold checkout on any website with no code: set it
 up in the business portal and paste a link or an `<iframe>`. Visitors choose an amount, fill in the
 details you ask for, and pay in the TxGold app. It also takes
-[memberships and monthly giving](/guides/recurring-payments).
+[memberships and monthly giving](/guides/recurring-payments). **Try it** in the
+[live demo](https://demo.txgold.money/pay-widget).
 :::
 
 ::: tip See them all working
