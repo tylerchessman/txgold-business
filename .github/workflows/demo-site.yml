@@ -49,15 +49,6 @@ jobs:
           npm test
           npm run build
 
-      - uses: actions/upload-artifact@v4
-        with:
-          retention-days: 3  # a deploy uses it minutes later; old copies count toward the 0.5 GB Actions storage
-          name: demo-site
-          include-hidden-files: true
-          path: |
-            samples/demo-site/dist
-            samples/demo-site/api
-
   deploy:
     needs: build
     if: github.event_name != 'pull_request'
@@ -70,17 +61,26 @@ jobs:
         id: token
         run: |
           if [ -n "$SWA_TOKEN" ]; then echo "set=true" >> "$GITHUB_OUTPUT"; else echo "::notice::AZURE_STATIC_WEB_APPS_API_TOKEN_DEMO is not set: nothing deployed."; fi
-      - uses: actions/download-artifact@v4
+      # Built again here, not passed on as an artifact: artifacts count toward the account's 0.5 GB of
+      # Actions storage, and once it's full no deploy can run
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.set == 'true'
+      - uses: actions/setup-node@v4
         if: steps.token.outputs.set == 'true'
         with:
-          name: demo-site
-          path: site
+          node-version: '22'
+      - name: Build (tested in the build job)
+        if: steps.token.outputs.set == 'true'
+        run: |
+          (cd sdk/javascript && npm ci --no-audit --no-fund && npm pack --pack-destination "$RUNNER_TEMP")
+          (cd samples/demo-site/api && npm install --no-save --no-audit --no-fund "$RUNNER_TEMP"/txgold-business-*.tgz)
+          (cd samples/demo-site && npm ci --no-audit --no-fund && npm run build)
       - uses: Azure/static-web-apps-deploy@v1
         if: steps.token.outputs.set == 'true'
         with:
           azure_static_web_apps_api_token: ${{ env.SWA_TOKEN }}
           action: upload
-          app_location: site/dist
-          api_location: site/api
+          app_location: samples/demo-site/dist
+          api_location: samples/demo-site/api
           skip_app_build: true
           skip_api_build: true
