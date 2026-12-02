@@ -613,6 +613,366 @@
         }
       }
     },
+    "/v1/mandates": {
+      "post": {
+        "tags": [
+          "Recurring payments"
+        ],
+        "summary": "Offer a recurring payment",
+        "description": "Makes an offer of a recurring payment to your business, such as a membership. You set every term here, and nothing changes it afterwards: withdraw it and make another. Show its approveUrl to the customer as a QR code or a button; they see the terms in the TxGold app and approve, which makes the first payment. Poll GET /v1/mandates/{id} until it is active. An offer is open: whoever opens the link first can approve it, once. Resending the identical signed request (same TxG-Timestamp) returns the existing one with 200.",
+        "operationId": "createMandate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/mandateCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The offer, pending.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/mandate"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Already made by an identical earlier request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/mandate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the key's role may not, or the account is not an active business or charity.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_request: this TxG-Timestamp was used for a different request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "rate_unavailable: a USD plan, and no current gold price.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_signature, timestamp_out_of_range, key_not_found or key_expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Recurring payments"
+        ],
+        "summary": "List recurring payments",
+        "description": "An account's recurring payments, and the offers made by this API, newest first. Includes those signed up through its pay widgets.",
+        "operationId": "listMandates",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "pending, expired, withdrawn, active, past_due, cancelled, ended, completed or lapsed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Only those with this tag (a pay widget's id, for those it made).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200, default 50.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "nextCursor from the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of recurring payments and offers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/page_mandate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: a bad accountId, status, tag, limit or cursor.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account does not exist, or the key is not attached to it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_signature, timestamp_out_of_range, key_not_found or key_expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mandates/{id}": {
+      "get": {
+        "tags": [
+          "Recurring payments"
+        ],
+        "summary": "Get a recurring payment",
+        "description": "An offer, or a recurring payment once approved, however the member signed up. Poll an offer until status is active.",
+        "operationId": "getMandate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recurring payment or offer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/mandate"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such recurring payment, or the key is not attached to the account it pays.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_signature, timestamp_out_of_range, key_not_found or key_expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mandates/{id}/charges": {
+      "get": {
+        "tags": [
+          "Recurring payments"
+        ],
+        "summary": "List a recurring payment's charges",
+        "description": "Every attempt to charge it, newest first: the payments, and the charges that failed and why. Empty for an offer.",
+        "operationId": "listMandateCharges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The charges.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/mandateChargeList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such recurring payment, or the key is not attached to the account it pays.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_signature, timestamp_out_of_range, key_not_found or key_expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mandates/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Recurring payments"
+        ],
+        "summary": "Withdraw an offer, or end a recurring payment",
+        "description": "A pending offer is withdrawn: approving it is refused. A running recurring payment is ended: no further payments are taken, not even one due today, and the member gets a push, with the message if one is given. Payments already made aren't refunded: refund one as any payment. It can't be undone.",
+        "operationId": "cancelMandate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/mandateCancel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Withdrawn, or ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/mandate"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such recurring payment, or the key is not attached to the account it pays.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "mandate_ended: it had already ended, or the offer expired or was withdrawn.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_signature, timestamp_out_of_range, key_not_found or key_expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/payment-requests": {
       "post": {
         "tags": [
@@ -1310,6 +1670,148 @@
         }
       }
     },
+    "/v1/sandbox/mandates/{id}/approve": {
+      "post": {
+        "tags": [
+          "Sandbox"
+        ],
+        "summary": "Have a demo customer approve a recurring payment (Sandbox only)",
+        "description": "Approves one of your pending offers from a demo customer, exactly as the customer would in the TxGold app: the first payment is made, and the recurring payment is active. The demo customer is the one in payerAccountId, or your first one, and is funded first if short. Not available in production.",
+        "operationId": "sandboxApproveMandate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/sandboxApproveMandate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recurring payment, active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/mandate"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not_pending",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "payer_not_demo_customer, and the business rules a payment can break.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_signature, timestamp_out_of_range, key_not_found or key_expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sandbox/mandates/{id}/charge-now": {
+      "post": {
+        "tags": [
+          "Sandbox"
+        ],
+        "summary": "Charge a recurring payment's next period now (Sandbox only)",
+        "description": "Runs one of your recurring payments' next charge at once, as TxGold would on its due date, so you can see a renewal, its receipt and its webhooks without waiting a month. With emptyCustomerFirst, the demo customer first pays its balance back, so you see a failed charge and the past_due status. The plan's real due dates don't move. Not available in production.",
+        "operationId": "sandboxChargeMandateNow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/sandboxChargeNow"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the charge did.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sandboxChargeNowResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "mandate_ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "payer_not_demo_customer: emptyCustomerFirst for a member who isn't one of your demo customers.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_signature, timestamp_out_of_range, key_not_found or key_expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sandbox/customers": {
       "get": {
         "tags": [
@@ -1479,6 +1981,15 @@
           "paymentRequestTag": {
             "type": "string",
             "description": "On a credit that paid one of your payment requests: that request's tag. For a pay widget, the widget's id."
+          },
+          "mandateId": {
+            "type": "string",
+            "description": "On a recurring payment's charge: the recurring payment (md_...). Null otherwise, and before the database has recurring payments."
+          },
+          "mandatePeriod": {
+            "type": "integer",
+            "description": "With mandateId: which payment of the plan this is, 1 being the first.",
+            "format": "int32"
           },
           "refundOf": {
             "type": "string",
@@ -1745,6 +2256,273 @@
           "type": "string"
         }
       },
+      "mandate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Such as md_7Hq2kV9xR4mN3pQs. The same before and after approval. Each payment carries it (mandateId in the account's transactions)."
+          },
+          "status": {
+            "type": "string",
+            "description": "An offer: pending, expired or withdrawn (by you). Approved: active, past_due (a charge failed; TxGold retries, and the member can pay now), cancelled (by the member), ended (by you, or an account closed), completed (all its payments made) or lapsed (a period unpaid for 30 days). Other values may be added."
+          },
+          "accountId": {
+            "type": "string",
+            "description": "The account paid."
+          },
+          "member": {
+            "$ref": "#/components/schemas/mandateMember"
+          },
+          "widgetId": {
+            "type": "string",
+            "description": "The pay widget the member signed up through. Null for one made by this API."
+          },
+          "tag": {
+            "type": "string",
+            "description": "Your label. For one made by a pay widget, the widget's id."
+          },
+          "memo": {
+            "type": "string"
+          },
+          "memoInternal": {
+            "type": "string",
+            "description": "Your own reference. For one made by a pay widget, what the member typed. Only Admin, Manager and Integration keys see it."
+          },
+          "currency": {
+            "type": "string",
+            "description": "TXG or USD: what amount is in."
+          },
+          "amount": {
+            "pattern": "^\\d+(\\.\\d{1,2})?$",
+            "type": "string",
+            "description": "What every period costs, in currency.",
+            "format": "decimal",
+            "example": "12.50"
+          },
+          "firstAmountTxg": {
+            "pattern": "^\\d+(\\.\\d{1,2})?$",
+            "type": "string",
+            "description": "The first payment, in TxGold. For a TXG plan, the amount.",
+            "format": "decimal",
+            "example": "12.50"
+          },
+          "maxTxg": {
+            "pattern": "^\\d+(\\.\\d{1,2})?$",
+            "type": "string",
+            "description": "The most TxGold any one charge may be. For a TXG plan, the amount.",
+            "format": "decimal",
+            "example": "12.50"
+          },
+          "periodMonths": {
+            "type": "integer",
+            "description": "1 (monthly), 3 (quarterly) or 12 (yearly).",
+            "format": "int32"
+          },
+          "maxCharges": {
+            "type": "integer",
+            "description": "How many payments it ends after, the first included. Null: until cancelled.",
+            "format": "int32"
+          },
+          "chargesMade": {
+            "type": "integer",
+            "description": "Payments made so far, the first included.",
+            "format": "int32"
+          },
+          "firstPaymentDate": {
+            "type": "string",
+            "description": "The date (UTC, yyyy-MM-dd) of the first payment: every due date falls on its day of the month, or the month's last day."
+          },
+          "nextDueDate": {
+            "type": "string",
+            "description": "The date (UTC) the next payment is due, or for a past_due one the missed payment's. Null for an offer, and once it has ended."
+          },
+          "lastPaidAt": {
+            "type": "string",
+            "description": "When the latest payment was made.",
+            "format": "date-time"
+          },
+          "lastPaidAmountTxg": {
+            "pattern": "^\\d+(\\.\\d{1,2})?$",
+            "type": "string",
+            "description": "The latest payment, in TxGold.",
+            "format": "decimal",
+            "example": "12.50"
+          },
+          "approveUrl": {
+            "type": "string",
+            "description": "While pending: the link that opens the TxGold app on this offer. Draw it as a QR code, or make it a button on a phone. Whoever opens it first can approve it, once, so show it only to the customer it's for. Null otherwise, and in the Sandbox, where POST /v1/sandbox/mandates/{id}/approve approves it."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the offer can, or could, no longer be approved.",
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": "string",
+            "description": "When the member approved it. Null for an offer.",
+            "format": "date-time"
+          },
+          "cancelledAt": {
+            "type": "string",
+            "description": "When it was withdrawn, cancelled or ended.",
+            "format": "date-time"
+          },
+          "cancelMessage": {
+            "type": "string",
+            "description": "The message you gave the member when ending it."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the offer was made.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "mandateCancel": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Shown to the member with the notice that it has ended, such as \"Our dues are changing; please join again at the new rate.\" At most 255 characters."
+          }
+        }
+      },
+      "mandateCharge": {
+        "type": "object",
+        "properties": {
+          "periodNumber": {
+            "type": "integer",
+            "description": "Which payment of the plan: 1 is the first, made at sign-up.",
+            "format": "int32"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "The date (UTC, yyyy-MM-dd) it was due."
+          },
+          "attempt": {
+            "type": "integer",
+            "description": "1 on the due date; then TxGold's retries, 1, 3 and 7 days later.",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "description": "paid or failed."
+          },
+          "amountTxg": {
+            "pattern": "^\\d+(\\.\\d{1,2})?$",
+            "type": "string",
+            "description": "In TxGold.",
+            "format": "decimal",
+            "example": "12.50"
+          },
+          "usdPerTroyOunce": {
+            "type": "string",
+            "description": "A USD plan's gold price for this charge, in US dollars per troy ounce. Null for a TXG plan."
+          },
+          "failureReason": {
+            "type": "string",
+            "description": "Why it failed: insufficient_balance, daily_send_limit_exceeded, member_account_inactive, above_max_txg (the gold price fell so far that the USD amount is more TxGold than the member approved) or other. Null when paid."
+          },
+          "paidBy": {
+            "type": "string",
+            "description": "schedule (TxGold charged it) or member (the first payment, or the member's Pay now). Null when failed."
+          },
+          "paymentId": {
+            "type": "string",
+            "description": "The payment, when paid."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "mandateChargeList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/mandateCharge"
+            },
+            "description": "Newest first."
+          }
+        }
+      },
+      "mandateCreate": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The business or charity account to be paid. The signing key must be attached to it."
+          },
+          "currency": {
+            "type": "string",
+            "description": "TXG (the default) or USD: what amount is in. A USD plan is converted to TxGold at each charge's gold price."
+          },
+          "amount": {
+            "pattern": "^\\d+(\\.\\d{1,2})?$",
+            "type": "string",
+            "description": "What every period costs, in currency, as a decimal string with at most 2 places. The first payment must be more than 0.02 TxGold.",
+            "format": "decimal",
+            "example": "12.50"
+          },
+          "periodMonths": {
+            "type": "integer",
+            "description": "1 (monthly), 3 (quarterly) or 12 (yearly).",
+            "format": "int32"
+          },
+          "maxCharges": {
+            "type": "integer",
+            "description": "How many payments it ends after, the first included: 2 to 120. Absent: until cancelled.",
+            "format": "int32"
+          },
+          "maxTxg": {
+            "pattern": "^\\d+(\\.\\d{1,2})?$",
+            "type": "string",
+            "description": "USD only: the most TxGold any one charge may be, which the member approves. From the first payment to twice it; default the first payment plus 25%. A charge that would be more fails.",
+            "format": "decimal",
+            "example": "12.50"
+          },
+          "memo": {
+            "type": "string",
+            "description": "The memo on every payment, which the member sees and approves. Required, at most 100 characters (Western European letters, digits and punctuation); a longer one is refused, not cut."
+          },
+          "memoInternal": {
+            "type": "string",
+            "description": "Your own reference, such as your customer number, never shown to the member. At most 255 characters. It is also the memoInternal of every payment, as you see it."
+          },
+          "tag": {
+            "type": "string",
+            "description": "Your own label, never shown to the member, to list by. At most 50 characters. It may not start with pw_. It is also the paymentRequestTag of every payment."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the offer can no longer be approved, ISO 8601. TXG: default 1 hour from now, at most 30 days. USD: default 15 minutes, at most 60, because the first payment's TxGold amount is fixed now."
+          }
+        }
+      },
+      "mandateMember": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string",
+            "description": "The member's handle, without the leading @."
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "description": "The TxGold account that approved it. Null for an offer."
+      },
       "page_accountTransaction": {
         "type": "object",
         "properties": {
@@ -1773,6 +2551,20 @@
           }
         }
       },
+      "page_mandate": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/mandate"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
       "page_paymentRequest": {
         "type": "object",
         "properties": {
@@ -1780,6 +2572,20 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/paymentRequest"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      },
+      "page_portalMandate": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/portalMandate"
             }
           },
           "nextCursor": {
@@ -2068,7 +2874,7 @@
           },
           "buttonText": {
             "type": "string",
-            "description": "Give, Pay or Buy. Default Pay."
+            "description": "Give, Pay, Buy or Join. Default Pay."
           },
           "thankYou": {
             "type": "string",
@@ -2092,6 +2898,9 @@
           "returnUrl": {
             "type": "string",
             "description": "Where \"Back to the site\" goes after paying: an https:// URL on one of allowedOrigins."
+          },
+          "recurring": {
+            "$ref": "#/components/schemas/payWidgetRecurring"
           }
         }
       },
@@ -2116,6 +2925,26 @@
             "format": "int32"
           }
         }
+      },
+      "payWidgetRecurring": {
+        "type": "object",
+        "properties": {
+          "charge": {
+            "type": "string",
+            "description": "once (as without this setting), recurring, or both: the visitor chooses between once and every period."
+          },
+          "periodMonths": {
+            "type": "integer",
+            "description": "recurring and both: 1 (monthly), 3 (quarterly) or 12 (yearly).",
+            "format": "int32"
+          },
+          "maxCharges": {
+            "type": "integer",
+            "description": "recurring and both, optional: end after this many payments, 2-120, the first included. Absent: until cancelled.",
+            "format": "int32"
+          }
+        },
+        "description": "Recurring payments (memberships, dues, monthly giving). Absent: every payment is one-time."
       },
       "rate": {
         "type": "object",
@@ -2152,6 +2981,53 @@
           "memoInternal": {
             "type": "string",
             "description": "Your own reference. At most 150 characters."
+          }
+        }
+      },
+      "sandboxApproveMandate": {
+        "type": "object",
+        "properties": {
+          "payerAccountId": {
+            "type": "string",
+            "description": "Which of your demo customers approves it. Default: your first demo customer."
+          }
+        }
+      },
+      "sandboxChargeNow": {
+        "type": "object",
+        "properties": {
+          "emptyCustomerFirst": {
+            "type": "boolean",
+            "description": "true: the demo customer first pays its whole balance back, so the charge fails for want of TxGold (or, after a large return, on its daily limit). Only for a demo customer of yours."
+          }
+        }
+      },
+      "sandboxChargeNowResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "description": "paid, failed (see failureReason; it is now past_due and retried as any failed charge), ended (your account can't take payments), no_rate (a USD plan with no current gold price: try again later) or skipped (nothing was due: it had ended meanwhile)."
+          },
+          "periodNumber": {
+            "type": "integer",
+            "description": "Which payment of the plan was charged.",
+            "format": "int32"
+          },
+          "paymentId": {
+            "type": "string",
+            "description": "paid: the payment."
+          },
+          "failureReason": {
+            "type": "string",
+            "description": "failed: insufficient_balance, daily_send_limit_exceeded, member_account_inactive, above_max_txg or other."
+          },
+          "failureMessage": {
+            "type": "string",
+            "description": "failed: what the payment was refused with."
+          },
+          "mandate": {
+            "$ref": "#/components/schemas/mandate"
           }
         }
       },
