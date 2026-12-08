@@ -1,7 +1,7 @@
 # Ways to get paid
 
-Six ways for customers to pay your business in TxGold, from the simplest to the most
-integrated. The first three need no code at all. Each section covers who it's for, what the payer
+Seven ways for customers to pay your business in TxGold, from the simplest to the most
+integrated. The first three, and the seventh, need no code at all. Each section covers who it's for, what the payer
 does, what you see, whether the amount can be changed, and which example shows it.
 
 | | Way | Code needed | Amount fixed? | Best for |
@@ -12,6 +12,7 @@ does, what you see, whether the amount can be changed, and which example shows i
 | 4 | [Checkout on your website](#_4-checkout-on-your-website) | API | Yes | Online orders |
 | 5 | [Checkout inside your app](#_5-checkout-inside-your-app) | API | Yes | A mobile or web app |
 | 6 | [An open request: a link or QR](#_6-an-open-request-a-link-or-qr) | API | Yes | Invoices, a till, a QR per sale |
+| 7 | [Lanes: a QR per register, gate or table](#_7-lanes-a-qr-per-register-gate-or-table) | None | No, unless it's an open request | Several places taking payments at once |
 
 Every payment lands in your account the same way: in your
 [transactions](/guides/accounts), and as a "payment received" notification on your phone. Webhooks
@@ -134,6 +135,23 @@ it pays it, once.
   cancel the request if the sale is abandoned.
 - **Examples:** `invoice-link` (a request with its QR as an image) and `till-qr` (a new request
   per sale).
+
+## 7. Lanes: a QR per register, gate or table
+
+**For:** a business taking payments in several places at once: a ballpark's gates, a store's
+registers, a restaurant's tables.
+
+Set up [lanes](/guides/lanes) in the business portal and print each one's sign. A payment made from
+a lane's QR code lands in your account marked with the lane. A tablet at each gate, signed in with
+a one-time code, shows the payments landing on its lane, with a three-character confirmation code
+that the payer's receipt shows too.
+
+- **What the payer does:** scans the lane's sign, types the amount, pays. The app shows which lane
+  they're paying.
+- **What you see:** each payment's lane, on the lane's screen, in your history, and as totals per
+  lane on the portal's Transactions page.
+- **Amount:** the payer chooses, as with [your QR code](#_1-your-qr-code). For an exact amount,
+  make an [open request](#_6-an-open-request-a-link-or-qr) with `lane`.
 
 ## Examples
 

@@ -6,6 +6,20 @@ values) can arrive at any time; anything breaking waits for a new major version.
 The SDKs are at 0.x. Until 1.0, a minor version (0.3 to 0.4) may change their interface; the entry
 for that version says what changed and how to update. Patch versions never do.
 
+## 2026-12-08
+
+- **[Lanes and screens](/guides/lanes):** a lane is a register, gate or table with its own QR code.
+  Payments from it land in your account marked with the lane. The business portal's new **Lanes**
+  page adds lanes, prints their signs, and signs in **screens**: a tablet at
+  `business.txgold.money/lane` that shows the payments landing on its lanes. Each payment has a
+  three-character confirmation code, on the screen and on the payer's receipt. The portal's
+  **Transactions** page filters by lane and totals each lane for a date range.
+- New `GET /v1/lanes`. Payment requests and payments take an optional `lane`, and payment
+  requests, payments and transaction history return `lane: { number, name }` on a payment received
+  on a lane.
+- New portal errors [`lane_limit`](/errors/lane_limit) and
+  [`lane_screen_limit`](/errors/lane_screen_limit) (422).
+
 ## 2026-11-27
 
 - **[Memberships and monthly giving](/guides/recurring-payments):** a pay widget can now sign

@@ -69,6 +69,8 @@ Newest first, paged with `cursor`. `from` is inclusive and `to` exclusive; each 
   For a [pay widget](/guides/pay-widget), that's the details the visitor typed. The device roles
   get `null` for it on credits.
 - `paymentRequestTag` is the paid request's `tag`: for a pay widget, the widget's id.
+- `lane` is `{ number, name }` on a payment you received on one of your [lanes](/guides/lanes), and
+  `null` otherwise. The device roles get `null`.
 - `estimatedUsdValue` is what the TxGold was worth in dollars at the time. `actualUsdValue` is set
   only where dollars really changed hands.
 - `balanceAfter` is filled for the Integration role only.
