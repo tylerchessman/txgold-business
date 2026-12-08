@@ -5,8 +5,8 @@ a monthly gift. A member approves your plan once in the TxGold app and pays the 
 there and then. TxGold charges each later period on its due date, sends the member a receipt, and
 keeps going until the member or you cancel it, or the plan's last payment is made.
 
-It needs no code. You set it up on a [pay widget](/guides/pay-widget) and see your members on the
-[business portal](https://business.txgold.money)'s **Members** page.
+It needs no code. You set it up on a [pay widget](/guides/pay-widget) and see who's paying on the
+[business portal](https://business.txgold.money)'s **Recurring payments** page.
 
 ::: tip Who can set one up
 An **Admin** of a business or charity account, signed in to the business portal. Recurring
@@ -94,23 +94,23 @@ sign up at the new price.
   payment. A member whose limit is below your plan's amount is told so before they join, so the
   first renewal doesn't fail.
 
-## Your members
+## Your recurring payments
 
-The portal's **Members** page lists everyone paying you by recurring payment:
+The portal's **Recurring payments** page lists everyone paying you by recurring payment:
 
-- **Status:** Active, Past due, Cancelled by the member, Ended by you, Completed (all its payments
+- **Status:** Active, Past due, Cancelled by the payer, Ended by you, Completed (all its payments
   made) or Lapsed. Filter by status or by widget.
 - **The plan,** the payments made, the next due date and the last payment.
-- **Open a member** to see their details from your widget's fields and every payment and failed
+- **Open one** to see the payer's details from your widget's fields and every payment and failed
   charge, with the reason it failed.
-- **Download CSV:** one row per member, with your widget's fields in their own columns.
+- **Download CSV:** one row per recurring payment, with your widget's fields in their own columns.
 
 On the **Transactions** page, each payment from a plan is marked **Recurring**, with which payment
-of the plan it was, and links to that member. Its CSV has the same two columns.
+of the plan it was, and links to that recurring payment. Its CSV has the same two columns.
 
 ### Ending one
 
-Open a member and choose **End this recurring payment**. No further payments are taken, not even
+Open the recurring payment and choose **End this recurring payment**. No further payments are taken, not even
 one due today, and the member is told, with your message if you add one ("Our dues are changing;
 please join again at the new rate."). It can't be undone: the member signs up again to rejoin.
 Payments already made aren't refunded automatically; refund one as you refund any payment.
@@ -119,8 +119,8 @@ Payments already made aren't refunded automatically; refund one as you refund an
 
 When something needs your attention, TxGold emails your Admins once a day: new members, failed
 payments, members now past due, cancellations and lapses. It goes to each Admin with a verified
-email address, names members only by their TxGold display name, and links to the Members page.
-Switch it off or on at the top of the Members page.
+email address, names members only by their TxGold display name, and links to the Recurring payments page.
+Switch it off or on at the top of the Recurring payments page.
 
 ## Try it in the Sandbox
 
@@ -128,7 +128,7 @@ The [live demo](https://demo.txgold.money/pay-widget) has a membership widget to
 no account of your own.
 
 In the Sandbox, create a recurring widget and press **Simulate payment** on its page: a demo
-customer signs up and pays the first period. On the **Members** page, open the new member and use
+customer signs up and pays the first period. On the **Recurring payments** page, open the new one and use
 **Charge now** to take the next period's payment at once, rather than waiting a month. Tick
 **Empty the demo customer first** to see a payment fail and the plan go past due. The plan's real
 due dates don't move. See [The Sandbox](/sandbox).
@@ -145,7 +145,7 @@ laws, such as California's. They generally ask the seller to:
   cancel. Put them on your page next to the widget, not only in the app;
 - **get the member's consent** to those terms (the app's approval records it);
 - **make cancelling easy:** tell members they can cancel in the TxGold app, and honor a request
-  that reaches you another way by ending the plan on the Members page;
+  that reaches you another way by ending the plan on the Recurring payments page;
 - **give notice** before a free or discounted period becomes paid, or before a price change, where
   the law asks for it.
 
@@ -170,5 +170,5 @@ member's plan promptly when they ask you, rather than TxGold, to cancel.
 
 | Code | What it means |
 |---|---|
-| [`mandate_ended`](/errors/mandate_ended) | The recurring payment has already ended: cancelled, completed or lapsed. Reload the Members page. |
+| [`mandate_ended`](/errors/mandate_ended) | The recurring payment has already ended: cancelled, completed or lapsed. Reload the Recurring payments page. |
 | [`invalid_request`](/errors/invalid_request) | A setting broke one of the rules above, such as a number of payments outside 2 to 120. The form shows which one, beside the field. |
