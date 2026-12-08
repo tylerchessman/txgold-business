@@ -321,5 +321,19 @@
     "portal": true,
     "meaning": "Returned to the business portal when a business that already has 50 pay widgets creates another. Deleted widgets don't count.",
     "fix": "Delete a widget you no longer use, then create the new one. See [Pay widget](/guides/pay-widget)."
+  },
+  {
+    "code": "lane_limit",
+    "status": 422,
+    "title": "Lane limit reached",
+    "meaning": "Not documented yet.",
+    "fix": "Not documented yet."
+  },
+  {
+    "code": "lane_screen_limit",
+    "status": 422,
+    "title": "Lane screen limit reached",
+    "meaning": "Not documented yet.",
+    "fix": "Not documented yet."
   }
 ]

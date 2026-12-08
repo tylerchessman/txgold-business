@@ -613,6 +613,69 @@
         }
       }
     },
+    "/v1/lanes": {
+      "get": {
+        "tags": [
+          "Lanes"
+        ],
+        "summary": "List a business's lanes",
+        "description": "Its lanes (a register, a gate, a table), inactive ones included, each with its payment link to print as a QR code. A payment made from a lane's link is marked with the lane. Lanes are made in the business portal. Any role but device_no_refunds.",
+        "operationId": "listLanes",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "description": "The business account.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lanes, by number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/laneList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key's role is device_no_refunds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account does not exist, or the key is not attached to it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_signature, timestamp_out_of_range, key_not_found or key_expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/mandates": {
       "post": {
         "tags": [
@@ -1991,6 +2054,9 @@
             "description": "With mandateId: which payment of the plan this is, 1 being the first.",
             "format": "int32"
           },
+          "lane": {
+            "$ref": "#/components/schemas/paymentLane"
+          },
           "refundOf": {
             "type": "string",
             "description": "When this payment is a refund: the payment it refunds."
@@ -2247,6 +2313,54 @@
           "tag": {
             "type": "string",
             "description": "Your own label, never shown to the customer: a pump, a till, a device. At most 50 characters. GET /v1/holds filters on it."
+          }
+        }
+      },
+      "lane": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The business account."
+          },
+          "number": {
+            "type": "integer",
+            "description": "1 to 99999, the next free one when made. Never reused for another lane.",
+            "format": "int32"
+          },
+          "displayNumber": {
+            "type": "string",
+            "description": "The lane as signs and screens show it: the account id, a dash and five digits, e.g. 1000036-00001."
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "An inactive lane keeps its history, but new payments made to it get no lane."
+          },
+          "paymentUrl": {
+            "type": "string",
+            "description": "The lane's payment link: draw it as a QR code. The payer types the amount; to fix one, add &Amt=12.50. To be sure of the amount, make an open payment request with this lane instead."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "laneList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/lane"
+            }
           }
         }
       },
@@ -2647,6 +2761,9 @@
             "type": "string",
             "description": "The hold this payment charged, if any (POST /v1/holds/{id}/capture)."
           },
+          "lane": {
+            "$ref": "#/components/schemas/paymentLane"
+          },
           "refundOf": {
             "type": "string",
             "description": "When this payment is a refund: the payment it refunds."
@@ -2700,8 +2817,26 @@
           "paymentRequestId": {
             "type": "string",
             "description": "Pays this pending payment request, addressed to accountId, and marks it paid."
+          },
+          "lane": {
+            "type": "integer",
+            "description": "The RECIPIENT's lane, as its sign's link gives it (Lane=00001): the payment shows on that lane's screens. A lane the recipient doesn't have is ignored, never refused. With paymentRequestId, the request's own lane is used instead.",
+            "format": "int32"
           }
         }
+      },
+      "paymentLane": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "On a credit: the lane it came in on, if any. Null on debits, and for the device roles."
       },
       "paymentRequest": {
         "type": "object",
@@ -2759,6 +2894,9 @@
           "tag": {
             "type": "string"
           },
+          "lane": {
+            "$ref": "#/components/schemas/paymentLane"
+          },
           "paymentUrl": {
             "type": "string",
             "description": "An open request's link: opens the TxGold app on this request. Share it, or draw it as a QR code. Changing its amount or memo changes nothing: the request's own are what the payer sees and must pay. Null for a request to a named payer."
@@ -2802,6 +2940,11 @@
           "tag": {
             "type": "string",
             "description": "Your own label for the request (a till, a device, a campaign), never shown to the payer. At most 50 characters."
+          },
+          "lane": {
+            "type": "integer",
+            "description": "One of your active lanes (GET /v1/lanes), by number: the payment that pays the request lands on that lane, whatever link the payer used, and shows on the lane's screens.",
+            "format": "int32"
           }
         }
       },
