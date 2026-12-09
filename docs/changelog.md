@@ -6,6 +6,13 @@ values) can arrive at any time; anything breaking waits for a new major version.
 The SDKs are at 0.x. Until 1.0, a minor version (0.3 to 0.4) may change their interface; the entry
 for that version says what changed and how to update. Patch versions never do.
 
+## 2026-12-09
+
+- **[Screens](/guides/lanes#change-sign-in-again-or-delete-a-screen):** the portal can now edit a
+  screen (name, lanes, session length), give it a **New code** to sign in again with the same name
+  and lanes, and delete it. A screen's own **Sign out** button now signs it out on the server, and
+  the Screens list says who signed it out and when it was last seen.
+
 ## 2026-12-08
 
 - **[Lanes and screens](/guides/lanes):** a lane is a register, gate or table with its own QR code.
