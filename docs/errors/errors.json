@@ -326,14 +326,16 @@
     "code": "lane_limit",
     "status": 422,
     "title": "Lane limit reached",
-    "meaning": "Not documented yet.",
-    "fix": "Not documented yet."
+    "portal": true,
+    "meaning": "Returned to the business portal when a business that already has 500 lanes adds another. Inactive lanes count, since a lane is never deleted.",
+    "fix": "Reuse a lane you no longer need: rename it for the new place, and reactivate it if it is inactive. Take its old signs down first, since they will pay the renamed lane. See [Lanes and screens](/guides/lanes)."
   },
   {
     "code": "lane_screen_limit",
     "status": 422,
     "title": "Lane screen limit reached",
-    "meaning": "Not documented yet.",
-    "fix": "Not documented yet."
+    "portal": true,
+    "meaning": "Returned to the business portal when a business already has 200 lane screens signed in or waiting for their code, and adds another.",
+    "fix": "Sign out screens that are no longer in use, or withdraw codes that were never used, on the portal's Screens tab. Then add the screen. See [Lanes and screens](/guides/lanes#screens)."
   }
 ]

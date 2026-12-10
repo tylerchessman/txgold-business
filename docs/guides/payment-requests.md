@@ -35,6 +35,7 @@ POST /v1/payment-requests
 | `memoInternal` | Your own reference, never shown to the payer. Up to 255 characters. You see it again on the payment that pays the request. |
 | `expiresAt` | Optional. At least 1 minute ahead. To a payer: at most 7 days, and 7 days if left out. Open: at most 90 days, and 30 if left out. |
 | `tag` | Optional. Your own label: a till, a device, a campaign. Never shown to the payer. Up to 50 characters. |
+| `lane` | Optional. One of your active [lane](/guides/lanes) numbers. Paying the request lands on that lane, and the payer's app shows its name. Returned as `lane: { number, name }`. |
 
 **The payer fields.** Give `payerAccountId`, or `payerHandle`, or neither:
 

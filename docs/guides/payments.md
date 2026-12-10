@@ -21,6 +21,7 @@ POST /v1/payments
 | `memo` | Shown to both sides. Up to 150 characters. |
 | `memoInternal` | Your own reference (an order number, say), shown only to your side. Up to 150 characters. |
 | `paymentRequestId` | Pays that request instead. See below. |
+| `lane` | Optional. The **payee's** [lane](/guides/lanes) number, as their sign's QR code carries it. A label only: an unknown or inactive lane pays with no lane. Paying a request uses the request's lane instead. |
 
 The answer is **201** with the payment, from your side:
 
