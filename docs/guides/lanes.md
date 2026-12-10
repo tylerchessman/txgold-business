@@ -62,7 +62,8 @@ It's a web page, so any tablet, phone or computer with a browser will do.
 3. On the tablet, open **business.txgold.money/lane** and type the code within 15 minutes.
    Capitals, dashes and spaces don't matter. The portal shows when the screen has signed in.
 
-The code works once. If it's lost or has expired, withdraw it and add the screen again.
+The code works once. If it's lost or has expired, click **New code** on the screen's row: it's the same
+screen, with the same name and lanes.
 
 ### How long a screen stays signed in
 
@@ -73,9 +74,20 @@ The code works once. If it's lost or has expired, withdraw it and add the screen
 | 7 days | A week of events |
 | 30 days | A fixed counter screen |
 
-The portal's **Screens** list shows each screen's lanes, when it was last seen, and when it signs
-out. **Sign out** ends a screen at once; the tablet then says "Signed out: ask your manager for a
-new code".
+The portal's **Screens** list shows each screen's lanes, whether it's signed in, when it was last
+seen, and when it signs out. A signed-in screen checks in about once a minute, so "Last seen 2 min
+ago" means it's there; **Refresh** reads the list again. **Sign out** ends a screen at once; the
+tablet then says "Signed out: ask your manager for a new code". The tablet's own **Sign out** button
+signs it out too, and the list says "Signed out on the screen".
+
+### Change, sign in again, or delete a screen
+
+- **Edit** renames a screen or changes its lanes. A signed-in screen shows the change within a
+  minute, with no new code. A new session length applies from the screen's next code.
+- **New code** signs the same screen in again: after a closed tab, on a new tablet, or once it has
+  expired or been signed out. A signed-in screen keeps working until the code is used; then the
+  browser that used it takes over and the old one is signed out.
+- **Delete** signs a screen out and removes it from the list.
 
 ### What a screen shows
 
