@@ -2085,6 +2085,10 @@
             "description": "US dollars that really changed hands, where there were any (a crypto deposit). Null otherwise.",
             "format": "decimal",
             "example": "12.50"
+          },
+          "usdPerTroyOunce": {
+            "type": "string",
+            "description": "The gold price estimatedUsdValue used: US dollars per troy ounce, to 2 decimal places. Null where estimatedUsdValue is null."
           }
         }
       },
