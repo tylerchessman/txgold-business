@@ -53,7 +53,8 @@ Newest first, paged with `cursor`. `from` is inclusive and `to` exclusive; each 
       "refundId": "17",
       "balanceAfter": "59.69",
       "estimatedUsdValue": "2.20",
-      "actualUsdValue": null
+      "actualUsdValue": null,
+      "usdPerTroyOunce": "4400.00"
     }
   ],
   "nextCursor": "NjM5Mjk1ODMwOTQ0MDIwMjE4LjE0"
@@ -73,6 +74,9 @@ Newest first, paged with `cursor`. `from` is inclusive and `to` exclusive; each 
   `null` otherwise. The device roles get `null`.
 - `estimatedUsdValue` is what the TxGold was worth in dollars at the time. `actualUsdValue` is set
   only where dollars really changed hands.
+- `usdPerTroyOunce` is the gold price, in US dollars per troy ounce, behind `estimatedUsdValue`, so
+  you can show "estimated at $4,400/oz". It is `null` whenever `estimatedUsdValue` is: for payments
+  older than TxGold's price history. One TxGold is a thousandth of a troy ounce.
 - `balanceAfter` is filled for the Integration role only.
 
 ## Look up a business

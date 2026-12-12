@@ -37,7 +37,9 @@ public sealed record AccountTransaction(
     string? RefundId,
     [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? BalanceAfter,
     [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? EstimatedUsdValue,
-    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? ActualUsdValue);
+    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? ActualUsdValue,
+    // The gold price, US dollars per troy ounce, behind EstimatedUsdValue. Null when that is.
+    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? UsdPerTroyOunce = null);
 
 /// <summary>A payment, seen from one side.</summary>
 public sealed record Payment(
