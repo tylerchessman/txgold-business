@@ -59,6 +59,8 @@ export interface AccountTransaction {
   balanceAfter: string | null;
   estimatedUsdValue: string | null;
   actualUsdValue: string | null;
+  /** The gold price, US dollars per troy ounce, behind estimatedUsdValue. Null when that is. */
+  usdPerTroyOunce: string | null;
 }
 
 export interface Payment {

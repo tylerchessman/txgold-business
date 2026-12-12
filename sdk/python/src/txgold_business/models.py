@@ -51,6 +51,7 @@ class AccountTransaction(TypedDict):
     balanceAfter: Optional[str]
     estimatedUsdValue: Optional[str]
     actualUsdValue: Optional[str]
+    usdPerTroyOunce: Optional[str]  # the gold price, USD per troy ounce, behind estimatedUsdValue
 
 
 class Payment(TypedDict):
