@@ -67,7 +67,7 @@ var account = await client.Accounts.GetAsync("1000002");
 ```
 
 Wrapped resources: `payments`, `paymentRequests` / `payment_requests` / `PaymentRequests`, `holds`,
-`accounts`, `rates`, `sandbox`. Python returns plain dicts with the API's camelCase keys
+`mandates` (0.4.0), `lanes` (0.4.0), `accounts`, `rates`, `sandbox`. Python returns plain dicts with the API's camelCase keys
 (`account["balance"]`); C# returns typed models.
 
 ### Routes the SDK doesn't wrap yet
@@ -154,7 +154,8 @@ does nothing new; a new timestamp is a new request, i.e. a second payment.
 |---|---|---|---|
 | Send payments, capture holds | yes | | |
 | Refund | yes | yes | |
-| Payment requests, holds | yes | yes | |
+| Payment requests, holds, recurring payments (`/v1/mandates`) | yes | yes | |
+| List lanes | yes | yes | |
 | See balances | yes | | |
 | Read accounts, history, rates | yes | yes | yes |
 
@@ -166,6 +167,20 @@ does nothing new; a new timestamp is a new request, i.e. a second payment.
   For a customer, look the handle up **once** and store the id: it survives a rename. Only exact
   matches on active accounts; personal accounts return just `id` and `type`.
 - `GET /v1/rates`: `usdPerTxGold`, refreshed every half hour.
+- `GET /v1/lanes?accountId=` (`lanes.list`, 0.4.0): the business's lanes (registers, gates), each
+  with `number`, `displayNumber`, `name`, `isActive` and `paymentUrl`. Lanes are made in the
+  business portal, not the API. Pass `lane: number` when creating a payment request to land its
+  payment on that lane.
+
+## Recurring payments
+
+`/v1/mandates` (SDK `mandates`, 0.4.0): your server offers a membership or subscription with
+`mandates.create` (`amount`, `currency` TXG or USD, `periodMonths` 1, 3 or 12, a required `memo` of
+at most 100 characters, optional `maxCharges`, `memoInternal`, `tag`, `expiresAt`). Show the
+returned `approveUrl` as a QR code or button **only to the customer it is for**: whoever opens it
+first approves it. Poll `mandates.get` until `status` is `active` (or `expired`). Terms can't be
+changed: `mandates.cancel(id, message)` and make a new one. `mandates.charges(id)` lists every
+payment and failed charge. There are no recurring-payment webhooks yet: poll.
 
 ## The Sandbox
 
@@ -175,10 +190,12 @@ phones. Extra routes, Sandbox only:
 
 | Route | SDK | Does |
 |---|---|---|
-| `GET /v1/sandbox/customers?accountId={id}` | generic `request` | Lists your demo customers: `data[]` of `id`, `accountName`, `displayName`, `balance` |
+| `GET /v1/sandbox/customers?accountId={id}` | `sandbox.customers(id)` (0.4.0) | Lists your demo customers: `id`, `accountName`, `displayName`, `balance` |
 | `POST /v1/sandbox/accounts/{id}/fund` `{amount}` | `sandbox.fund(id, '50.00')` | Adds test TxGold (at most 1000.00 a call) |
 | `POST /v1/sandbox/payment-requests/{id}/pay` | `sandbox.payRequest(id)` | A demo customer pays a request |
-| `POST /v1/sandbox/holds/{id}/approve` | generic `request` | A demo customer approves a hold request |
+| `POST /v1/sandbox/holds/{id}/approve` | `sandbox.approveHold(id)` (0.3.0) | A demo customer approves a hold request |
+| `POST /v1/sandbox/mandates/{id}/approve` | `sandbox.approveMandate(id)` (0.4.0) | A demo customer approves a recurring-payment offer and pays the first period (`approveUrl` is null in the Sandbox) |
+| `POST /v1/sandbox/mandates/{id}/charge-now` | `sandbox.chargeNow(id)` (0.4.0) | Takes the next period's payment now; `{ emptyCustomerFirst: true }` makes it fail |
 
 **Finding the demo customers:** don't guess ids or handles. Call `GET /v1/sandbox/customers`
 with the business's account id and use the ids it returns as `payerAccountId` /

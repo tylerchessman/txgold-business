@@ -2,11 +2,12 @@ import { TxGoldApiError } from './errors.js';
 import { loadKeyFile, type SigningKey } from './keys.js';
 import { TimestampClock, canonicalString, signCanonical } from './signing.js';
 import type {
-  Account, AccountLookup, AccountTransaction, Hold, HoldCapture, HoldCaptureResult, HoldCreate, HoldStatus, Page, Payment, PaymentCreate, PaymentRequest,
-  PaymentRequestCreate, PaymentRequestStatus, Rate, RefundCreate, RequestOptions, SandboxPayRequest,
+  Account, AccountLookup, AccountTransaction, Hold, HoldCapture, HoldCaptureResult, HoldCreate, HoldStatus, Lane, Mandate, MandateCharge,
+  MandateCreate, MandateStatus, Page, Payment, PaymentCreate, PaymentRequest, PaymentRequestCreate, PaymentRequestStatus, Rate, RefundCreate,
+  RequestOptions, SandboxChargeNow, SandboxChargeNowResult, SandboxDemoCustomer, SandboxPayRequest,
 } from './types.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 /** The API's base URL per environment. */
 export const BASE_URLS: Record<string, string> = {
@@ -41,6 +42,8 @@ export class TxGoldClient {
   readonly payments: Payments;
   readonly paymentRequests: PaymentRequests;
   readonly holds: Holds;
+  readonly mandates: Mandates;
+  readonly lanes: Lanes;
   readonly accounts: Accounts;
   readonly rates: Rates;
   readonly sandbox: Sandbox;
@@ -66,6 +69,8 @@ export class TxGoldClient {
     this.payments = new Payments(this);
     this.paymentRequests = new PaymentRequests(this);
     this.holds = new Holds(this);
+    this.mandates = new Mandates(this);
+    this.lanes = new Lanes(this);
     this.accounts = new Accounts(this);
     this.rates = new Rates(this);
     this.sandbox = new Sandbox(this);
@@ -247,6 +252,72 @@ export class Holds {
   }
 }
 
+export interface MandateListOptions {
+  status?: MandateStatus;
+  /** Only those with this tag (a pay widget's id, for those it made). */
+  tag?: string;
+  /** 1-200, default 50. */
+  limit?: number;
+  cursor?: string;
+}
+
+/**
+ * Recurring payments (memberships, subscriptions). You make an offer; the customer approves it in the
+ * TxGold app, which makes the first payment; TxGold then charges each period on its due date.
+ */
+export class Mandates {
+  constructor(private readonly client: TxGoldClient) {}
+
+  /**
+   * Offers a recurring payment. Show its approveUrl to the customer as a QR code or a button, then
+   * poll get until status is active. Every term is fixed: to change one, cancel it and make another.
+   */
+  create(mandate: MandateCreate, options?: RequestOptions): Promise<Mandate> {
+    return this.client.request('POST', '/v1/mandates', undefined, mandate, options);
+  }
+
+  get(mandateId: string, options?: RequestOptions): Promise<Mandate> {
+    return this.client.request('GET', `/v1/mandates/${id(mandateId)}`, undefined, undefined, options);
+  }
+
+  /** An account's recurring payments and offers, newest first, including those made by its pay widgets. */
+  list(accountId: string, list: MandateListOptions = {}, options?: RequestOptions): Promise<Page<Mandate>> {
+    return this.client.request('GET', '/v1/mandates', { accountId, ...list }, undefined, options);
+  }
+
+  /** Every recurring payment, across pages. */
+  listAll(accountId: string, list: Omit<MandateListOptions, 'cursor'> = {}): AsyncGenerator<Mandate> {
+    return this.client.paginate((cursor) => this.list(accountId, { ...list, cursor }));
+  }
+
+  /** Every attempt to charge it, newest first: the payments, and the charges that failed and why. */
+  async charges(mandateId: string, options?: RequestOptions): Promise<MandateCharge[]> {
+    const list = await this.client.request<{ data: MandateCharge[] }>('GET', `/v1/mandates/${id(mandateId)}/charges`, undefined, undefined, options);
+    return list.data;
+  }
+
+  /**
+   * Withdraws a pending offer, or ends a running recurring payment: no further payments are taken.
+   * The member gets a push, with `message` if given (at most 255 characters). It can't be undone, and
+   * payments already made aren't refunded.
+   */
+  cancel(mandateId: string, message?: string, options?: RequestOptions): Promise<Mandate> {
+    const body = message ? { message } : undefined;
+    return this.client.request('POST', `/v1/mandates/${id(mandateId)}/cancel`, undefined, body, options);
+  }
+}
+
+/** A business's lanes (a register, a gate, a table). They are made in the business portal. */
+export class Lanes {
+  constructor(private readonly client: TxGoldClient) {}
+
+  /** Every lane of the account, inactive ones included, each with its payment link. */
+  async list(accountId: string, options?: RequestOptions): Promise<Lane[]> {
+    const list = await this.client.request<{ data: Lane[] }>('GET', '/v1/lanes', { accountId }, undefined, options);
+    return list.data;
+  }
+}
+
 export interface TransactionListOptions {
   /** Earliest time, inclusive: ISO 8601, or a date (midnight UTC). */
   from?: string;
@@ -320,6 +391,31 @@ export class Sandbox {
   approveHold(holdId: string, approve: SandboxPayRequest = {}, options?: RequestOptions): Promise<Hold> {
     const body = approve.payerAccountId ? { payerAccountId: approve.payerAccountId } : undefined;
     return this.client.request('POST', `/v1/sandbox/holds/${id(holdId)}/approve`, undefined, body, options);
+  }
+
+  /**
+   * Has a demo customer approve one of your pending recurring-payment offers, as they would in the
+   * app: the first payment is made and it becomes active. `approve.payerAccountId` picks the demo
+   * customer (default: the first one).
+   */
+  approveMandate(mandateId: string, approve: SandboxPayRequest = {}, options?: RequestOptions): Promise<Mandate> {
+    const body = approve.payerAccountId ? { payerAccountId: approve.payerAccountId } : undefined;
+    return this.client.request('POST', `/v1/sandbox/mandates/${id(mandateId)}/approve`, undefined, body, options);
+  }
+
+  /**
+   * Runs a recurring payment's next charge now, as TxGold would on its due date. With
+   * `emptyCustomerFirst`, the charge fails and it goes past_due. The real due dates don't move.
+   */
+  chargeNow(mandateId: string, charge: SandboxChargeNow = {}, options?: RequestOptions): Promise<SandboxChargeNowResult> {
+    const body = charge.emptyCustomerFirst ? { emptyCustomerFirst: true } : undefined;
+    return this.client.request('POST', `/v1/sandbox/mandates/${id(mandateId)}/charge-now`, undefined, body, options);
+  }
+
+  /** Your Sandbox business's demo customers, oldest first: the first pays open requests when you name none. */
+  async customers(accountId: string, options?: RequestOptions): Promise<SandboxDemoCustomer[]> {
+    const list = await this.client.request<{ data: SandboxDemoCustomer[] }>('GET', '/v1/sandbox/customers', { accountId }, undefined, options);
+    return list.data;
   }
 }
 

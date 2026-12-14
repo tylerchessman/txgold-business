@@ -6,17 +6,20 @@ import json
 import time
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, Mapping, Optional, TypeVar, Union, cast
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, TypeVar, Union, cast
 from urllib.parse import quote, urlencode
 
 import httpx
 
 from .errors import TxGoldApiError
 from .keys import SigningKey, load_key_file
-from .models import Account, AccountLookup, AccountTransaction, Hold, HoldCaptureResult, Page, Payment, PaymentRequest, Rate
+from .models import (
+    Account, AccountLookup, AccountTransaction, Hold, HoldCaptureResult, Lane, Mandate, MandateCharge, Page, Payment,
+    PaymentRequest, Rate, SandboxChargeNowResult, SandboxDemoCustomer,
+)
 from .signing import TimestampClock, canonical_string, sign_canonical
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 #: The API's base URL per environment.
 BASE_URLS: Dict[str, str] = {
@@ -83,6 +86,8 @@ class TxGoldClient:
         self.payments = Payments(self)
         self.payment_requests = PaymentRequests(self)
         self.holds = Holds(self)
+        self.mandates = Mandates(self)
+        self.lanes = Lanes(self)
         self.accounts = Accounts(self)
         self.rates = Rates(self)
         self.sandbox = Sandbox(self)
@@ -326,6 +331,86 @@ class Holds:
         return cast(Hold, self._client.request("POST", f"/v1/holds/{_segment(hold_id)}/release"))
 
 
+class Mandates:
+    """Recurring payments (memberships, subscriptions).
+
+    You make an offer; the customer approves it in the TxGold app, which makes the first payment;
+    TxGold then charges each period on its due date.
+    """
+
+    def __init__(self, client: TxGoldClient) -> None:
+        self._client = client
+
+    def create(
+        self,
+        account_id: str,
+        amount: Amount,
+        *,
+        period_months: int,
+        memo: str,
+        currency: Optional[str] = None,
+        max_charges: Optional[int] = None,
+        max_txg: Optional[Amount] = None,
+        memo_internal: Optional[str] = None,
+        tag: Optional[str] = None,
+        expires_at: Optional[str] = None,
+        timestamp: Optional[str] = None,
+    ) -> Mandate:
+        """Offers a recurring payment to ``account_id`` (yours).
+
+        ``amount`` is what every period costs, in ``currency`` ("TXG", the default, or "USD").
+        ``period_months`` is 1, 3 or 12. ``memo`` is on every payment, and the member approves it.
+        ``max_charges`` (2-120) ends it after that many payments; leave it out for until cancelled.
+        ``max_txg`` (USD only) caps any one charge in TxGold. Show the result's ``approveUrl`` to the
+        customer, then poll :meth:`get` until ``status`` is ``active``.
+        """
+        body = _body(accountId=account_id, currency=currency, amount=_amount(amount), periodMonths=period_months,
+                     maxCharges=max_charges, maxTxg=_amount(max_txg), memo=memo, memoInternal=memo_internal, tag=tag,
+                     expiresAt=expires_at)
+        return cast(Mandate, self._client.request("POST", "/v1/mandates", body=body, timestamp=timestamp))
+
+    def get(self, mandate_id: str) -> Mandate:
+        return cast(Mandate, self._client.request("GET", f"/v1/mandates/{_segment(mandate_id)}"))
+
+    def list(self, account_id: str, *, status: Optional[str] = None, tag: Optional[str] = None,
+             limit: Optional[int] = None, cursor: Optional[str] = None) -> Page[Mandate]:
+        """A page of recurring payments and offers, newest first, including those made by pay widgets."""
+        return self._client._page("GET", "/v1/mandates", {"accountId": account_id, "status": status, "tag": tag,
+                                                          "limit": limit, "cursor": cursor})
+
+    def list_all(self, account_id: str, *, status: Optional[str] = None, tag: Optional[str] = None,
+                 limit: Optional[int] = None) -> Iterator[Mandate]:
+        """Every recurring payment, across pages."""
+        return TxGoldClient.paginate(
+            lambda cursor: self.list(account_id, status=status, tag=tag, limit=limit, cursor=cursor))
+
+    def charges(self, mandate_id: str) -> List[MandateCharge]:
+        """Every attempt to charge it, newest first: the payments, and the charges that failed and why."""
+        result = self._client.request("GET", f"/v1/mandates/{_segment(mandate_id)}/charges")
+        return cast(List[MandateCharge], result.get("data", []))
+
+    def cancel(self, mandate_id: str, message: Optional[str] = None) -> Mandate:
+        """Withdraws a pending offer, or ends a running recurring payment. It can't be undone.
+
+        The member gets a push, with ``message`` if given (at most 255 characters). Payments already
+        made aren't refunded.
+        """
+        body = None if not message else {"message": message}
+        return cast(Mandate, self._client.request("POST", f"/v1/mandates/{_segment(mandate_id)}/cancel", body=body))
+
+
+class Lanes:
+    """A business's lanes (a register, a gate, a table). They are made in the business portal."""
+
+    def __init__(self, client: TxGoldClient) -> None:
+        self._client = client
+
+    def list(self, account_id: str) -> List[Lane]:
+        """Every lane of the account, inactive ones included, each with its payment link."""
+        result = self._client.request("GET", "/v1/lanes", {"accountId": account_id})
+        return cast(List[Lane], result.get("data", []))
+
+
 class Accounts:
     def __init__(self, client: TxGoldClient) -> None:
         self._client = client
@@ -388,3 +473,27 @@ class Sandbox:
         """
         body = None if payer_account_id is None else {"payerAccountId": payer_account_id}
         return cast(Hold, self._client.request("POST", f"/v1/sandbox/holds/{_segment(hold_id)}/approve", body=body))
+
+    def approve_mandate(self, mandate_id: str, payer_account_id: Optional[str] = None) -> Mandate:
+        """Has a demo customer approve a pending recurring-payment offer, as they would in the app.
+
+        The first payment is made and it becomes active. ``payer_account_id`` picks the demo
+        customer, else your first one.
+        """
+        body = None if payer_account_id is None else {"payerAccountId": payer_account_id}
+        return cast(Mandate, self._client.request("POST", f"/v1/sandbox/mandates/{_segment(mandate_id)}/approve",
+                                                  body=body))
+
+    def charge_now(self, mandate_id: str, *, empty_customer_first: bool = False) -> SandboxChargeNowResult:
+        """Runs a recurring payment's next charge now, as TxGold would on its due date.
+
+        With ``empty_customer_first``, the charge fails and it goes past_due. The real due dates don't move.
+        """
+        body = {"emptyCustomerFirst": True} if empty_customer_first else None
+        return cast(SandboxChargeNowResult,
+                    self._client.request("POST", f"/v1/sandbox/mandates/{_segment(mandate_id)}/charge-now", body=body))
+
+    def customers(self, account_id: str) -> List[SandboxDemoCustomer]:
+        """Your Sandbox business's demo customers, oldest first: the first pays open requests when you name none."""
+        result = self._client.request("GET", "/v1/sandbox/customers", {"accountId": account_id})
+        return cast(List[SandboxDemoCustomer], result.get("data", []))

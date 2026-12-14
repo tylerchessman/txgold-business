@@ -148,6 +148,114 @@ class Hold(TypedDict):
     holdUrl: Optional[str]
 
 
+class Lane(TypedDict):
+    """One of a business's lanes (a register, a gate, a table). Lanes are made in the business portal."""
+
+    accountId: str
+    #: 1 to 99999. Never reused for another lane.
+    number: int
+    #: The lane as signs and screens show it, e.g. 1000036-00001.
+    displayNumber: str
+    name: str
+    #: An inactive lane keeps its history, but new payments made to it get no lane.
+    isActive: bool
+    #: The lane's payment link: draw it as a QR code. Add &Amt=12.50 to fix the amount.
+    paymentUrl: str
+    createdAt: str
+    updatedAt: str
+
+
+class MandateMember(TypedDict):
+    accountId: str
+    #: The member's handle, without the leading @.
+    accountName: Optional[str]
+    displayName: Optional[str]
+
+
+class Mandate(TypedDict):
+    """A recurring payment (a membership, a subscription), or the offer of one until it is approved."""
+
+    #: Such as md_7Hq2kV9xR4mN3pQs. Each payment carries it (mandateId on the account's transactions).
+    id: str
+    #: An offer: pending, expired or withdrawn (by you). Approved: active, past_due (a charge failed;
+    #: TxGold retries), cancelled (by the member), ended (by you, or an account closed), completed or
+    #: lapsed. New values may be added.
+    status: str
+    accountId: str
+    #: None for an offer.
+    member: Optional[MandateMember]
+    #: The pay widget the member signed up through. None for one made by this API.
+    widgetId: Optional[str]
+    tag: Optional[str]
+    memo: str
+    memoInternal: Optional[str]
+    #: TXG or USD: what amount is in.
+    currency: str
+    amount: str
+    firstAmountTxg: Optional[str]
+    maxTxg: str
+    #: 1 (monthly), 3 (quarterly) or 12 (yearly).
+    periodMonths: int
+    #: How many payments it ends after, the first included. None: until cancelled.
+    maxCharges: Optional[int]
+    chargesMade: int
+    #: yyyy-MM-dd (UTC).
+    firstPaymentDate: Optional[str]
+    #: yyyy-MM-dd (UTC): the next payment, or for a past_due one the missed payment.
+    nextDueDate: Optional[str]
+    lastPaidAt: Optional[str]
+    lastPaidAmountTxg: Optional[str]
+    #: While pending: the link that opens the TxGold app on this offer. Draw it as a QR code. None
+    #: otherwise, and in the Sandbox (use sandbox.approve_mandate).
+    approveUrl: Optional[str]
+    expiresAt: Optional[str]
+    approvedAt: Optional[str]
+    cancelledAt: Optional[str]
+    cancelMessage: Optional[str]
+    createdAt: str
+    updatedAt: str
+
+
+class MandateCharge(TypedDict):
+    """One attempt to charge a recurring payment."""
+
+    #: 1 is the first payment, made at sign-up.
+    periodNumber: int
+    dueDate: str
+    #: 1 on the due date; then TxGold's retries, 1, 3 and 7 days later.
+    attempt: int
+    #: paid or failed.
+    status: str
+    amountTxg: Optional[str]
+    #: A USD plan's gold price for this charge. None for a TXG plan.
+    usdPerTroyOunce: Optional[str]
+    #: insufficient_balance, daily_send_limit_exceeded, member_account_inactive, above_max_txg or other.
+    failureReason: Optional[str]
+    #: schedule or member.
+    paidBy: Optional[str]
+    paymentId: Optional[str]
+    createdAt: str
+
+
+class SandboxChargeNowResult(TypedDict):
+    #: paid, failed (now past_due), ended, no_rate (no current gold price: try later) or skipped.
+    outcome: str
+    periodNumber: Optional[int]
+    paymentId: Optional[str]
+    failureReason: Optional[str]
+    failureMessage: Optional[str]
+    mandate: Mandate
+
+
+class SandboxDemoCustomer(TypedDict):
+    #: Use it as payer_account_id, destination_account_id or the account to fund.
+    id: str
+    #: Its handle, without the @: usable as payer_handle.
+    accountName: str
+    displayName: Optional[str]
+    balance: str
+
+
 class HoldCaptureResult(TypedDict):
     hold: Hold
     payment: Payment

@@ -148,6 +148,30 @@ Lanes are set up in the portal. The API reads them and carries them on payments:
 }
 ```
 
+From SDK 0.4.0:
+
+::: code-group
+
+```js [JavaScript]
+const lanes = await client.lanes.list(accountId);
+const gate = lanes.find((l) => l.isActive && l.name === 'Gate 1');
+const request = await client.paymentRequests.create({ accountId, amount: '12.50', memo: 'Parking', lane: gate.number });
+```
+
+```python [Python]
+lanes = client.lanes.list(account_id)
+gate = next(lane for lane in lanes if lane["isActive"] and lane["name"] == "Gate 1")
+request = client.payment_requests.create(account_id, amount="12.50", memo="Parking", lane=gate["number"])
+```
+
+```csharp [C#]
+var lanes = await client.Lanes.ListAsync(accountId);
+var gate = lanes.First(l => l.IsActive && l.Name == "Gate 1");
+var request = await client.PaymentRequests.CreateAsync(new PaymentRequestCreate { AccountId = accountId, Amount = 12.50m, Memo = "Parking", Lane = gate.Number });
+```
+
+:::
+
 ## Limits
 
 | | |

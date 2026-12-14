@@ -122,6 +122,106 @@ payments, members now past due, cancellations and lapses. It goes to each Admin 
 email address, names members only by their TxGold display name, and links to the Recurring payments page.
 Switch it off or on at the top of the Recurring payments page.
 
+## With the API
+
+Your own server can offer a recurring payment, with no widget. It sets every term, and your page
+only shows the link to approve it:
+
+1. A visitor chooses a plan on your page, and your page tells **your server**.
+2. Your server calls `POST /v1/mandates` with the amount, the period, the memo, your own reference
+   and a tag. Nothing comes from the browser unless your server puts it there.
+3. Your page shows the returned `approveUrl` as a QR code and an **Open TxGold** button.
+4. The member approves in the TxGold app, which makes the first payment.
+5. Your server polls `GET /v1/mandates/{id}` until `status` is `active`, then grants the
+   membership.
+
+An offer is **open**: whoever opens `approveUrl` first can approve it, once. Show it only to the
+visitor you made it for. The approved recurring payment then says who approved it
+(`member.accountId`), and your `tag` or `memoInternal` says which of your customers it was for.
+
+| Endpoint | Does |
+|---|---|
+| `POST /v1/mandates` | Makes an offer: `pending`, with `approveUrl`. Resending the identical signed request returns the same one (200) |
+| `GET /v1/mandates/{id}` | An offer, or the recurring payment once approved. Its `md_` id doesn't change on approval |
+| `GET /v1/mandates?accountId=` | The account's, newest first, including those from its widgets. Filters: `status`, `tag` |
+| `GET /v1/mandates/{id}/charges` | Every attempt to charge it, newest first: each payment, and each failed charge and why |
+| `POST /v1/mandates/{id}/cancel` | Withdraws a pending offer, or ends a running recurring payment. An optional `{ "message" }` reaches the member |
+
+Any key role but Device-no-refunds may call them, as for payment requests.
+
+| Field | Rule |
+|---|---|
+| `accountId` | Required: the account paid |
+| `amount`, `currency` | Required amount, at most 2 decimal places, in `TXG` (the default) or `USD` (see [TxGold or US dollars](#txgold-or-us-dollars)) |
+| `periodMonths` | Required: 1, 3 or 12 |
+| `maxCharges` | 2 to 120, the first payment included. Leave it out for until cancelled |
+| `memo` | Required, at most 100 characters (Western European letters, digits and punctuation). On every payment; the member sees and approves it. A longer one is refused, not cut |
+| `memoInternal` | Your own reference, at most 255 characters, never shown to the member. It is also the `memoInternal` of every payment, as you see it |
+| `tag` | Your own label to list by, at most 50 characters, not starting `pw_`. It is also the `paymentRequestTag` of every payment |
+| `maxTxg` | USD only: the most TxGold any one charge may be. Default the first payment plus 25%, at most twice it |
+| `expiresAt` | When the offer can no longer be approved. TXG: default 1 hour, at most 30 days. USD: default 15 minutes, at most 60, because the first payment's TxGold amount is fixed when the offer is made |
+
+The terms can't be changed: withdraw the offer and make another. `status` is `pending`, `expired`
+or `withdrawn` for an offer (with no member, charges or due dates), then `active`, `past_due`,
+`cancelled`, `ended`, `completed` or `lapsed`, as on the portal's page.
+
+### With an SDK
+
+From SDK 0.4.0:
+
+::: code-group
+
+```js [JavaScript]
+const offer = await client.mandates.create({
+  accountId, amount: '25.00', periodMonths: 1, memo: 'Gold club membership', memoInternal: 'cust-4417', tag: 'gold-club',
+});
+// show offer.approveUrl as a QR code and a button, then wait for the member
+let current = offer;
+while (current.status === 'pending') {
+  await new Promise((r) => setTimeout(r, 3_000));
+  current = await client.mandates.get(offer.id);
+}
+if (current.status !== 'active') throw new Error(`Offer ${offer.id} is ${current.status}`);
+
+const charges = await client.mandates.charges(offer.id);           // the payments, and any failures
+await client.mandates.cancel(offer.id, 'Our dues are changing.');  // ends it, for good
+```
+
+```python [Python]
+offer = client.mandates.create(account_id, "25.00", period_months=1, memo="Gold club membership",
+                               memo_internal="cust-4417", tag="gold-club")
+# show offer["approveUrl"] as a QR code and a button, then wait for the member
+current = offer
+while current["status"] == "pending":
+    time.sleep(3)
+    current = client.mandates.get(offer["id"])
+if current["status"] != "active":
+    raise RuntimeError(f"Offer {offer['id']} is {current['status']}")
+
+charges = client.mandates.charges(offer["id"])                 # the payments, and any failures
+client.mandates.cancel(offer["id"], "Our dues are changing.")  # ends it, for good
+```
+
+```csharp [C#]
+var offer = await client.Mandates.CreateAsync(new MandateCreate
+{
+    AccountId = accountId, Amount = 25m, PeriodMonths = 1, Memo = "Gold club membership", MemoInternal = "cust-4417", Tag = "gold-club",
+});
+// show offer.ApproveUrl as a QR code and a button, then wait for the member
+var current = offer;
+while (current.Status == "pending")
+{
+    await Task.Delay(3000);
+    current = await client.Mandates.GetAsync(offer.Id);
+}
+if (current.Status != "active") throw new InvalidOperationException($"Offer {offer.Id} is {current.Status}");
+
+var charges = await client.Mandates.ChargesAsync(offer.Id);           // the payments, and any failures
+await client.Mandates.CancelAsync(offer.Id, "Our dues are changing."); // ends it, for good
+```
+
+:::
+
 ## Try it in the Sandbox
 
 The [live demo](https://demo.txgold.money/pay-widget) has a membership widget to sign up to, with
@@ -132,6 +232,16 @@ customer signs up and pays the first period. On the **Recurring payments** page,
 **Charge now** to take the next period's payment at once, rather than waiting a month. Tick
 **Empty the demo customer first** to see a payment fail and the plan go past due. The plan's real
 due dates don't move. See [The Sandbox](/sandbox).
+
+With the API, an offer's `approveUrl` is null in the Sandbox, because no real app can approve it.
+Instead:
+
+- `POST /v1/sandbox/mandates/{id}/approve` has a demo customer approve it, and pay the first period
+  (`payerAccountId` picks which; default your first). SDKs: `sandbox.approveMandate`,
+  `sandbox.approve_mandate`, `Sandbox.ApproveMandateAsync`.
+- `POST /v1/sandbox/mandates/{id}/charge-now` takes the next period's payment at once, as
+  **Charge now** does. `{ "emptyCustomerFirst": true }` makes it fail. SDKs: `sandbox.chargeNow`,
+  `sandbox.charge_now`, `Sandbox.ChargeNowAsync`.
 
 ## Your obligations
 
@@ -162,9 +272,10 @@ member's plan promptly when they ask you, rather than TxGold, to cancel.
 - **Month, quarter or year.** No weekly plans.
 - **One amount per plan.** No trial periods, discounts, or set-up fees.
 - **An existing member's price can't be changed** (see [Changing a plan](#changing-a-plan)).
-- **Not yet in the API:** recurring payments and their webhooks for developers are planned. Their
-  payments already appear in [`GET /v1/accounts/{accountId}/transactions`](/guides/accounts#list-transactions)
-  with `mandateId` (the plan, `md_...`) and `mandatePeriod` (which of its payments it is).
+- **An offer made by the API is open:** naming the customer who may approve it is planned. So are
+  webhooks for recurring payments: until then, poll. Each payment appears in
+  [`GET /v1/accounts/{accountId}/transactions`](/guides/accounts#list-transactions) with
+  `mandateId` (the plan, `md_...`) and `mandatePeriod` (which of its payments it is).
 
 ## Errors in the portal
 

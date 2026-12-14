@@ -6,6 +6,21 @@ values) can arrive at any time; anything breaking waits for a new major version.
 The SDKs are at 0.x. Until 1.0, a minor version (0.3 to 0.4) may change their interface; the entry
 for that version says what changed and how to update. Patch versions never do.
 
+## 2026-12-14
+
+- **[Recurring payments through the API](/guides/recurring-payments#with-the-api):** your server
+  can offer a membership or subscription with `POST /v1/mandates`, show its `approveUrl`, and poll
+  until the member approves. Read, list, see the charges of, and end them with
+  `GET /v1/mandates/{id}`, `GET /v1/mandates`, `GET /v1/mandates/{id}/charges` and
+  `POST /v1/mandates/{id}/cancel`. The Sandbox approves as a demo customer with
+  `POST /v1/sandbox/mandates/{id}/approve`, and takes the next payment with
+  `POST /v1/sandbox/mandates/{id}/charge-now`.
+- **SDKs 0.4.0** add `mandates` (create, get, list, charges, cancel), `lanes.list`, and the
+  Sandbox's `approveMandate`, `chargeNow` and `customers`. Payments, payment requests and
+  transactions gain `lane`, `paymentRequestTag`, `mandateId`, `mandatePeriod` and `holdId`
+  where the API returns them, and payments and payment requests take a `lane`. Nothing existing
+  changed, so 0.3 code runs as it is.
+
 ## 2026-12-09
 
 - **[Screens](/guides/lanes#change-sign-in-again-or-delete-a-screen):** the portal can now edit a
