@@ -22,6 +22,9 @@ public sealed record AccountLookup(string Id, string AccountName, string? Displa
 /// <summary>The other side of a transaction.</summary>
 public sealed record Counterparty(string AccountId, string? AccountName, string? DisplayName, string? Type);
 
+/// <summary>A business's payment lane (a till, a door, a stall), as it shows on a payment.</summary>
+public sealed record PaymentLane(int Number, string? Name);
+
 /// <summary>One line of an account's history.</summary>
 public sealed record AccountTransaction(
     string Id,
@@ -39,7 +42,20 @@ public sealed record AccountTransaction(
     [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? EstimatedUsdValue,
     [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? ActualUsdValue,
     // The gold price, US dollars per troy ounce, behind EstimatedUsdValue. Null when that is.
-    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? UsdPerTroyOunce = null);
+    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? UsdPerTroyOunce = null)
+{
+    /// <summary>On a credit that paid one of your payment requests: that request's tag. For a pay widget, the widget's id.</summary>
+    public string? PaymentRequestTag { get; init; }
+
+    /// <summary>On a recurring payment's charge: the recurring payment (md_...).</summary>
+    public string? MandateId { get; init; }
+
+    /// <summary>With <see cref="MandateId"/>: which payment of the plan this is, 1 being the first.</summary>
+    public int? MandatePeriod { get; init; }
+
+    /// <summary>The lane the payment landed on. Null when none.</summary>
+    public PaymentLane? Lane { get; init; }
+}
 
 /// <summary>A payment, seen from one side.</summary>
 public sealed record Payment(
@@ -56,7 +72,17 @@ public sealed record Payment(
     string? RefundOf,
     string? RefundId,
     [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? RefundedAmount,
-    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? BalanceAfter);
+    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? BalanceAfter)
+{
+    /// <summary>When the payment paid one of your payment requests: that request's tag.</summary>
+    public string? PaymentRequestTag { get; init; }
+
+    /// <summary>The hold whose capture made this payment.</summary>
+    public string? HoldId { get; init; }
+
+    /// <summary>The lane the payment landed on. Null when none.</summary>
+    public PaymentLane? Lane { get; init; }
+}
 
 /// <summary>
 /// A request for a payment from another account. <see cref="PayerAccountId"/> is null for an open request
@@ -80,6 +106,9 @@ public sealed record PaymentRequest(
 
     /// <summary>Your own label for the request, never shown to the payer.</summary>
     public string? Tag { get; init; }
+
+    /// <summary>The lane the request was made for. Null when none.</summary>
+    public PaymentLane? Lane { get; init; }
 
     /// <summary>
     /// An open request's link: opens the TxGold app on this request. Share it, or draw it as a QR code.
@@ -144,6 +173,13 @@ public sealed class PaymentCreate
 
     /// <summary>Pays this payment request; the amount must match it.</summary>
     public string? PaymentRequestId { get; init; }
+
+    /// <summary>
+    /// The recipient's lane, as its sign's link gives it (Lane=00001): the payment shows on that lane's screens.
+    /// A lane the recipient doesn't have is ignored, never refused. With <see cref="PaymentRequestId"/>, the
+    /// request's own lane is used instead.
+    /// </summary>
+    public int? Lane { get; init; }
 }
 
 /// <summary>A refund of a payment your account received.</summary>
@@ -196,6 +232,12 @@ public sealed class PaymentRequestCreate
 
     /// <summary>Your own label (a till, a device, a campaign), never shown to the payer; up to 50 characters.</summary>
     public string? Tag { get; init; }
+
+    /// <summary>
+    /// One of your active lanes (GET /v1/lanes), by number: the payment that pays the request lands on that lane,
+    /// whatever link the payer used, and shows on the lane's screens.
+    /// </summary>
+    public int? Lane { get; init; }
 }
 
 /// <summary>

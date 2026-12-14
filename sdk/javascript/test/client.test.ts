@@ -252,3 +252,21 @@ test('sandbox approveHold sends a body only when a payer is given', async () => 
   assert.deepEqual(bodyOf(sent[1]), { payerAccountId: '1000005' });
   for (const s of sent) assertSigned(s);
 });
+
+test('payments and requests send a lane, and transactions read lane, mandate and request tag', async () => {
+  const { sent, impl } = fakeFetch([
+    { status: 201, body: { id: '93', paymentRequestTag: 'till-2', holdId: null, lane: { number: 1, name: null } } },
+    { status: 201, body: { id: 'pr_2', lane: { number: 4, name: 'Stall 4' } } },
+    { status: 200, body: { data: [{ id: '91', paymentRequestTag: 'till-2', mandateId: 'md_7', mandatePeriod: 3, lane: { number: 2, name: 'Front door' } }], nextCursor: null } },
+  ]);
+  const c = client(impl);
+  const payment = await c.payments.create({ accountId: '1000002', destinationAccountId: '1000004', amount: '1.25', lane: 1 });
+  const request = await c.paymentRequests.create({ accountId: '1000004', amount: '5.00', lane: 4 });
+  const page = await c.accounts.transactions('1000002');
+  assert.equal(JSON.parse(Buffer.from(sent[0].body).toString('utf8')).lane, 1);
+  assert.equal(JSON.parse(Buffer.from(sent[1].body).toString('utf8')).lane, 4);
+  assert.deepEqual([payment.paymentRequestTag, payment.lane?.number], ['till-2', 1]);
+  assert.equal(request.lane?.name, 'Stall 4');
+  const t = page.data[0];
+  assert.deepEqual([t.paymentRequestTag, t.mandateId, t.mandatePeriod, t.lane?.name], ['till-2', 'md_7', 3, 'Front door']);
+});

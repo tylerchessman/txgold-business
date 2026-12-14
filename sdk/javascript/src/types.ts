@@ -44,6 +44,12 @@ export interface Counterparty {
   type: AccountType | null;
 }
 
+/** A business's payment lane (a till, a door, a stall), as it shows on a payment. */
+export interface PaymentLane {
+  number: number;
+  name: string | null;
+}
+
 export interface AccountTransaction {
   id: string;
   direction: Direction;
@@ -54,6 +60,14 @@ export interface AccountTransaction {
   memoInternal: string | null;
   createdAt: string;
   paymentRequestId: string | null;
+  /** On a credit that paid one of your payment requests: that request's tag. For a pay widget, the widget's id. */
+  paymentRequestTag: string | null;
+  /** On a recurring payment's charge: the recurring payment (md_...). */
+  mandateId: string | null;
+  /** With mandateId: which payment of the plan this is, 1 being the first. */
+  mandatePeriod: number | null;
+  /** The lane the payment landed on. Null when none. */
+  lane: PaymentLane | null;
   refundOf: string | null;
   refundId: string | null;
   balanceAfter: string | null;
@@ -74,6 +88,12 @@ export interface Payment {
   memoInternal: string | null;
   createdAt: string;
   paymentRequestId: string | null;
+  /** When the payment paid one of your payment requests: that request's tag. */
+  paymentRequestTag: string | null;
+  /** The hold whose capture made this payment. */
+  holdId: string | null;
+  /** The lane the payment landed on. Null when none. */
+  lane: PaymentLane | null;
   refundOf: string | null;
   refundId: string | null;
   refundedAmount: string | null;
@@ -90,6 +110,12 @@ export interface PaymentCreate {
   memoInternal?: string;
   /** Pays this payment request; the amount must match it. */
   paymentRequestId?: string;
+  /**
+   * The recipient's lane, as its sign's link gives it (Lane=00001): the payment shows on that
+   * lane's screens. A lane the recipient doesn't have is ignored, never refused. With
+   * paymentRequestId, the request's own lane is used instead.
+   */
+  lane?: number;
 }
 
 export interface RefundCreate {
@@ -119,6 +145,8 @@ export interface PaymentRequest {
   paymentId: string | null;
   /** Your own label for the request; never shown to the payer. */
   tag: string | null;
+  /** The lane the request was made for. Null when none. */
+  lane: PaymentLane | null;
   /**
    * An open request's link: opens the TxGold app on this request. Share it, or draw it as a QR
    * code. Null for a request to a named payer.
@@ -151,6 +179,11 @@ export interface PaymentRequestCreate {
   expiresAt?: string;
   /** Your own label (a till, a device, a campaign), never shown to the payer. At most 50 characters. */
   tag?: string;
+  /**
+   * One of your active lanes (GET /v1/lanes), by number: the payment that pays the request lands
+   * on that lane, whatever link the payer used, and shows on the lane's screens.
+   */
+  lane?: number;
 }
 
 export interface Hold {

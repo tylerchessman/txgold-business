@@ -36,6 +36,13 @@ class Counterparty(TypedDict):
     type: Optional[str]
 
 
+class PaymentLane(TypedDict):
+    """A business's payment lane (a till, a door, a stall), as it shows on a payment."""
+
+    number: int
+    name: Optional[str]
+
+
 class AccountTransaction(TypedDict):
     id: str
     direction: str
@@ -46,6 +53,15 @@ class AccountTransaction(TypedDict):
     memoInternal: Optional[str]
     createdAt: str
     paymentRequestId: Optional[str]
+    #: On a credit that paid one of your payment requests: that request's tag. For a pay widget,
+    #: the widget's id.
+    paymentRequestTag: Optional[str]
+    #: On a recurring payment's charge: the recurring payment (md_...).
+    mandateId: Optional[str]
+    #: With mandateId: which payment of the plan this is, 1 being the first.
+    mandatePeriod: Optional[int]
+    #: The lane the payment landed on. None when none.
+    lane: Optional[PaymentLane]
     refundOf: Optional[str]
     refundId: Optional[str]
     balanceAfter: Optional[str]
@@ -65,6 +81,12 @@ class Payment(TypedDict):
     memoInternal: Optional[str]
     createdAt: str
     paymentRequestId: Optional[str]
+    #: When the payment paid one of your payment requests: that request's tag.
+    paymentRequestTag: Optional[str]
+    #: The hold whose capture made this payment.
+    holdId: Optional[str]
+    #: The lane the payment landed on. None when none.
+    lane: Optional[PaymentLane]
     refundOf: Optional[str]
     refundId: Optional[str]
     refundedAmount: Optional[str]
@@ -85,6 +107,8 @@ class PaymentRequest(TypedDict):
     memoInternal: Optional[str]
     #: Your own label (a till, a device, a campaign), never shown to the payer.
     tag: Optional[str]
+    #: The lane the request was made for. None when none.
+    lane: Optional[PaymentLane]
     createdAt: str
     expiresAt: str
     statusChangedAt: Optional[str]

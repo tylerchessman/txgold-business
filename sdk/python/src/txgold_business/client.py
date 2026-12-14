@@ -178,11 +178,17 @@ class Payments:
         payment_request_id: Optional[str] = None,
         memo: Optional[str] = None,
         memo_internal: Optional[str] = None,
+        lane: Optional[int] = None,
         timestamp: Optional[str] = None,
     ) -> Payment:
-        """Sends a payment from ``account_id``: to ``destination_account_id``, or paying ``payment_request_id``."""
+        """Sends a payment from ``account_id``: to ``destination_account_id``, or paying ``payment_request_id``.
+
+        ``lane`` is the recipient's lane, as its sign's link gives it (Lane=00001): the payment shows
+        on that lane's screens. A lane the recipient doesn't have is ignored, never refused. With
+        ``payment_request_id``, the request's own lane is used instead.
+        """
         body = _body(accountId=account_id, destinationAccountId=destination_account_id, amount=_amount(amount),
-                     memo=memo, memoInternal=memo_internal, paymentRequestId=payment_request_id)
+                     memo=memo, memoInternal=memo_internal, paymentRequestId=payment_request_id, lane=lane)
         return cast(Payment, self._client.request("POST", "/v1/payments", body=body, timestamp=timestamp))
 
     def get(self, payment_id: str, account_id: str) -> Payment:
@@ -218,6 +224,7 @@ class PaymentRequests:
         memo_internal: Optional[str] = None,
         tag: Optional[str] = None,
         expires_at: Optional[str] = None,
+        lane: Optional[int] = None,
         timestamp: Optional[str] = None,
     ) -> PaymentRequest:
         """Asks for a payment to ``account_id`` (yours).
@@ -226,12 +233,14 @@ class PaymentRequests:
         the payer's id is then never returned), or by neither for an open request: anyone with its
         ``paymentUrl`` can pay it once. ``amount`` is required. ``tag`` is your own label, never shown
         to the payer. ``expires_at``: at most 7 days ahead for a named payer, 90 days for an open
-        request (default 30).
+        request (default 30). ``lane`` is one of your active lanes, by number: the payment that pays
+        the request lands on it, whatever link the payer used.
         """
         if amount is None:
             raise TypeError("amount is required.")
         body = _body(accountId=account_id, payerAccountId=payer_account_id, payerHandle=payer_handle,
-                     amount=_amount(amount), memo=memo, memoInternal=memo_internal, tag=tag, expiresAt=expires_at)
+                     amount=_amount(amount), memo=memo, memoInternal=memo_internal, tag=tag, expiresAt=expires_at,
+                     lane=lane)
         return cast(PaymentRequest, self._client.request("POST", "/v1/payment-requests", body=body, timestamp=timestamp))
 
     def get(self, request_id: str) -> PaymentRequest:

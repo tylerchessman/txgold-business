@@ -248,3 +248,14 @@ def test_sandbox_approve_hold_body_only_when_a_payer_is_given():
     assert json.loads(sent[1].content) == {"payerAccountId": "1000005"}
     for request in sent:
         assert_signed(request)
+
+
+def test_payments_and_requests_send_a_lane():
+    sent, http = fake([(201, {"id": "93", "lane": {"number": 1, "name": None}}),
+                       (201, {"id": "pr_2", "lane": {"number": 4, "name": "Stall 4"}})])
+    c = client(http)
+    payment = c.payments.create("1000002", "1.25", destination_account_id="1000004", lane=1)
+    request = c.payment_requests.create("1000004", amount="5.00", lane=4)
+    assert json.loads(sent[0].content)["lane"] == 1
+    assert json.loads(sent[1].content) == {"accountId": "1000004", "amount": "5.00", "lane": 4}
+    assert payment["lane"]["number"] == 1 and request["lane"]["name"] == "Stall 4"
