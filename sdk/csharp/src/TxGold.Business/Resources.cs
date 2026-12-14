@@ -123,6 +123,82 @@ public sealed class HoldsResource
         _client.SendAsync<Hold>(HttpMethod.Post, $"/v1/holds/{PaymentsResource.Segment(holdId)}/release", cancellationToken: cancellationToken);
 }
 
+/// <summary>
+/// Recurring payments (memberships, subscriptions). You make an offer; the customer approves it in the TxGold app,
+/// which makes the first payment; TxGold then charges each period on its due date.
+/// </summary>
+public sealed class MandatesResource
+{
+    private readonly TxGoldClient _client;
+    internal MandatesResource(TxGoldClient client) => _client = client;
+
+    /// <summary>
+    /// Offers a recurring payment. Show its <see cref="Mandate.ApproveUrl"/> to the customer as a QR code or a
+    /// button, then poll <see cref="GetAsync"/> until its status is active. Every term is fixed: to change one,
+    /// cancel it and make another.
+    /// </summary>
+    public Task<Mandate> CreateAsync(MandateCreate mandate, string? timestamp = null, CancellationToken cancellationToken = default) =>
+        _client.SendAsync<Mandate>(HttpMethod.Post, "/v1/mandates", body: mandate, timestamp: timestamp, cancellationToken: cancellationToken);
+
+    /// <summary>An offer, or a recurring payment once approved.</summary>
+    public Task<Mandate> GetAsync(string mandateId, CancellationToken cancellationToken = default) =>
+        _client.SendAsync<Mandate>(HttpMethod.Get, $"/v1/mandates/{PaymentsResource.Segment(mandateId)}", cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// A page of an account's recurring payments and offers, newest first, including those made by its pay
+    /// widgets; optionally only one <paramref name="status"/> or <paramref name="tag"/>.
+    /// </summary>
+    public Task<Page<Mandate>> ListAsync(string accountId, string? status = null, string? tag = null, int? limit = null, string? cursor = null,
+        CancellationToken cancellationToken = default) =>
+        _client.SendAsync<Page<Mandate>>(HttpMethod.Get, "/v1/mandates", new[]
+        {
+            PaymentsResource.Pair("accountId", accountId),
+            PaymentsResource.Pair("status", status),
+            PaymentsResource.Pair("tag", tag),
+            PaymentsResource.Pair("limit", limit?.ToString(CultureInfo.InvariantCulture)),
+            PaymentsResource.Pair("cursor", cursor),
+        }, cancellationToken: cancellationToken);
+
+    /// <summary>Every recurring payment, across pages.</summary>
+    public IAsyncEnumerable<Mandate> ListAllAsync(string accountId, string? status = null, string? tag = null, int? limit = null,
+        CancellationToken cancellationToken = default) =>
+        _client.PaginateAsync(cursor => ListAsync(accountId, status, tag, limit, cursor, cancellationToken), cancellationToken);
+
+    /// <summary>Every attempt to charge it, newest first: the payments, and the charges that failed and why.</summary>
+    public async Task<IReadOnlyList<MandateCharge>> ChargesAsync(string mandateId, CancellationToken cancellationToken = default) =>
+        (await _client.SendAsync<DataList<MandateCharge>>(HttpMethod.Get, $"/v1/mandates/{PaymentsResource.Segment(mandateId)}/charges",
+            cancellationToken: cancellationToken).ConfigureAwait(false)).Data;
+
+    /// <summary>
+    /// Withdraws a pending offer, or ends a running recurring payment: no further payments are taken. The member
+    /// gets a push, with <paramref name="message"/> if given (up to 255 characters). It can't be undone, and payments
+    /// already made aren't refunded.
+    /// </summary>
+    public Task<Mandate> CancelAsync(string mandateId, string? message = null, CancellationToken cancellationToken = default) =>
+        _client.SendAsync<Mandate>(HttpMethod.Post, $"/v1/mandates/{PaymentsResource.Segment(mandateId)}/cancel",
+            body: string.IsNullOrEmpty(message) ? null : new CancelBody { Message = message }, cancellationToken: cancellationToken);
+
+    private sealed class CancelBody
+    {
+        public string? Message { get; init; }
+    }
+}
+
+/// <summary>A business's lanes (a register, a gate, a table). They are made in the business portal.</summary>
+public sealed class LanesResource
+{
+    private readonly TxGoldClient _client;
+    internal LanesResource(TxGoldClient client) => _client = client;
+
+    /// <summary>Every lane of the account, inactive ones included, each with its payment link.</summary>
+    public async Task<IReadOnlyList<Lane>> ListAsync(string accountId, CancellationToken cancellationToken = default) =>
+        (await _client.SendAsync<DataList<Lane>>(HttpMethod.Get, "/v1/lanes",
+            new[] { PaymentsResource.Pair("accountId", accountId) }, cancellationToken: cancellationToken).ConfigureAwait(false)).Data;
+}
+
+/// <summary>A list the API wraps as { "data": [...] }, unpaged.</summary>
+internal sealed record DataList<T>(IReadOnlyList<T> Data);
+
 /// <summary>Your accounts, their history, and business lookup.</summary>
 public sealed class AccountsResource
 {
@@ -209,6 +285,37 @@ public sealed class SandboxResource
         _client.SendAsync<Hold>(HttpMethod.Post, $"/v1/sandbox/holds/{PaymentsResource.Segment(holdId)}/approve",
             body: payerAccountId is null ? null : new PayBody { PayerAccountId = payerAccountId },
             cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Has a demo customer approve one of your pending recurring-payment offers, as they would in the app: the first
+    /// payment is made and it becomes active. <paramref name="payerAccountId"/> picks the demo customer (null: your
+    /// first).
+    /// </summary>
+    public Task<Mandate> ApproveMandateAsync(string mandateId, string? payerAccountId = null, CancellationToken cancellationToken = default) =>
+        _client.SendAsync<Mandate>(HttpMethod.Post, $"/v1/sandbox/mandates/{PaymentsResource.Segment(mandateId)}/approve",
+            body: payerAccountId is null ? null : new PayBody { PayerAccountId = payerAccountId },
+            cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Runs a recurring payment's next charge now, as TxGold would on its due date. With
+    /// <paramref name="emptyCustomerFirst"/>, the demo customer first pays its balance back, so the charge fails and it
+    /// goes past_due. The real due dates don't move.
+    /// </summary>
+    public Task<SandboxChargeNowResult> ChargeNowAsync(string mandateId, bool emptyCustomerFirst = false,
+        CancellationToken cancellationToken = default) =>
+        _client.SendAsync<SandboxChargeNowResult>(HttpMethod.Post, $"/v1/sandbox/mandates/{PaymentsResource.Segment(mandateId)}/charge-now",
+            body: emptyCustomerFirst ? new ChargeNowBody { EmptyCustomerFirst = true } : null,
+            cancellationToken: cancellationToken);
+
+    /// <summary>Your Sandbox business's demo customers, oldest first: the first pays open requests when you name none.</summary>
+    public async Task<IReadOnlyList<SandboxDemoCustomer>> CustomersAsync(string accountId, CancellationToken cancellationToken = default) =>
+        (await _client.SendAsync<DataList<SandboxDemoCustomer>>(HttpMethod.Get, "/v1/sandbox/customers",
+            new[] { PaymentsResource.Pair("accountId", accountId) }, cancellationToken: cancellationToken).ConfigureAwait(false)).Data;
+
+    private sealed class ChargeNowBody
+    {
+        public bool EmptyCustomerFirst { get; init; }
+    }
 
     private sealed class PayBody
     {

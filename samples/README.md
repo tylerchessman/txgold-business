@@ -9,8 +9,9 @@ Every sample runs against the Sandbox. Set three environment variables first:
 ## The tour
 
 The same tour of the API in each language: the rate, your balance (funding it with test TxGold
-when low), a payment to a demo customer, a payment request that the demo customer pays, a refund,
-and your latest transactions.
+when low), a payment to a demo customer, a payment request that the demo customer pays, a refund, a monthly
+recurring payment that the demo customer signs up to and is charged for, your lanes, and your
+latest transactions. The tour needs SDK 0.4.0 or later.
 
 | Language | Run |
 |---|---|

@@ -267,6 +267,155 @@ export interface Rate {
   asOf: string;
 }
 
+/** One of a business's lanes (a register, a gate, a table). Lanes are made in the business portal. */
+export interface Lane {
+  accountId: string;
+  /** 1 to 99999. Never reused for another lane. */
+  number: number;
+  /** The lane as signs and screens show it, e.g. 1000036-00001. */
+  displayNumber: string;
+  name: string;
+  /** An inactive lane keeps its history, but new payments made to it get no lane. */
+  isActive: boolean;
+  /** The lane's payment link: draw it as a QR code. Add &Amt=12.50 to fix the amount. */
+  paymentUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * An offer: pending, expired or withdrawn (by you). Approved: active, past_due (a charge failed;
+ * TxGold retries), cancelled (by the member), ended (by you, or an account closed), completed (all
+ * its payments made) or lapsed. New values may be added.
+ */
+export type MandateStatus =
+  | 'pending' | 'expired' | 'withdrawn' | 'active' | 'past_due' | 'cancelled' | 'ended' | 'completed' | 'lapsed';
+/** What a recurring payment's amount is in. A USD plan is converted to TxGold at each charge's gold price. */
+export type MandateCurrency = 'TXG' | 'USD';
+
+export interface MandateMember {
+  accountId: string;
+  /** The member's handle, without the leading @. */
+  accountName: string | null;
+  displayName: string | null;
+}
+
+/** A recurring payment (a membership, a subscription), or the offer of one until it is approved. */
+export interface Mandate {
+  /** Such as md_7Hq2kV9xR4mN3pQs. Each payment carries it (mandateId on the account's transactions). */
+  id: string;
+  status: MandateStatus;
+  /** The account paid. */
+  accountId: string;
+  /** Null for an offer. */
+  member: MandateMember | null;
+  /** The pay widget the member signed up through. Null for one made by this API. */
+  widgetId: string | null;
+  /** Your label. For one made by a pay widget, the widget's id. */
+  tag: string | null;
+  memo: string;
+  memoInternal: string | null;
+  currency: MandateCurrency;
+  /** What every period costs, in currency. */
+  amount: string;
+  /** The first payment, in TxGold. */
+  firstAmountTxg: string | null;
+  /** The most TxGold any one charge may be. */
+  maxTxg: string;
+  /** 1 (monthly), 3 (quarterly) or 12 (yearly). */
+  periodMonths: number;
+  /** How many payments it ends after, the first included. Null: until cancelled. */
+  maxCharges: number | null;
+  chargesMade: number;
+  /** yyyy-MM-dd (UTC). Every due date falls on its day of the month, or the month's last day. */
+  firstPaymentDate: string | null;
+  /** yyyy-MM-dd (UTC): the next payment, or for a past_due one the missed payment. */
+  nextDueDate: string | null;
+  lastPaidAt: string | null;
+  lastPaidAmountTxg: string | null;
+  /**
+   * While pending: the link that opens the TxGold app on this offer. Draw it as a QR code. Whoever
+   * opens it first can approve it, once. Null otherwise, and in the Sandbox (use sandbox.approveMandate).
+   */
+  approveUrl: string | null;
+  /** When the offer can, or could, no longer be approved. */
+  expiresAt: string | null;
+  approvedAt: string | null;
+  cancelledAt: string | null;
+  /** The message you gave the member when ending it. */
+  cancelMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MandateCreate {
+  /** The business or charity account to be paid: one your key is attached to. */
+  accountId: string;
+  /** Default TXG. */
+  currency?: MandateCurrency;
+  /** What every period costs, in currency, with at most 2 decimal places. */
+  amount: string;
+  /** 1 (monthly), 3 (quarterly) or 12 (yearly). */
+  periodMonths: 1 | 3 | 12;
+  /** How many payments it ends after, the first included: 2 to 120. Leave out for until cancelled. */
+  maxCharges?: number;
+  /** USD only: the most TxGold any one charge may be. Default: the first payment plus 25%. */
+  maxTxg?: string;
+  /** On every payment; the member sees and approves it. Required, at most 100 characters. */
+  memo: string;
+  /** Your own reference, never shown to the member. At most 255 characters. */
+  memoInternal?: string;
+  /** Your own label to list by, never shown to the member. At most 50 characters; not starting pw_. */
+  tag?: string;
+  /** When the offer can no longer be approved. TXG: default 1 hour, at most 30 days. USD: default 15 minutes, at most 60. */
+  expiresAt?: string;
+}
+
+/** One attempt to charge a recurring payment. */
+export interface MandateCharge {
+  /** Which payment of the plan: 1 is the first, made at sign-up. */
+  periodNumber: number;
+  /** yyyy-MM-dd (UTC). */
+  dueDate: string;
+  /** 1 on the due date; then TxGold's retries, 1, 3 and 7 days later. */
+  attempt: number;
+  status: 'paid' | 'failed';
+  amountTxg: string | null;
+  /** A USD plan's gold price for this charge. Null for a TXG plan. */
+  usdPerTroyOunce: string | null;
+  /** insufficient_balance, daily_send_limit_exceeded, member_account_inactive, above_max_txg or other. */
+  failureReason: string | null;
+  /** schedule (TxGold charged it) or member (the first payment, or the member's Pay now). */
+  paidBy: 'schedule' | 'member' | null;
+  paymentId: string | null;
+  createdAt: string;
+}
+
+export interface SandboxChargeNow {
+  /** The demo customer first pays its whole balance back, so the charge fails. */
+  emptyCustomerFirst?: boolean;
+}
+
+export interface SandboxChargeNowResult {
+  /** paid, failed (now past_due), ended, no_rate (no current gold price: try later) or skipped (nothing due). */
+  outcome: 'paid' | 'failed' | 'ended' | 'no_rate' | 'skipped';
+  periodNumber: number | null;
+  paymentId: string | null;
+  failureReason: string | null;
+  failureMessage: string | null;
+  mandate: Mandate;
+}
+
+/** A demo customer of a Sandbox business: an account that pays and approves on demand. */
+export interface SandboxDemoCustomer {
+  /** Use it as payerAccountId, destinationAccountId or the account to fund. */
+  id: string;
+  /** Its handle, without the @: usable as payerHandle. */
+  accountName: string;
+  displayName: string | null;
+  balance: string;
+}
+
 /** Per-call options. */
 export interface RequestOptions {
   /**

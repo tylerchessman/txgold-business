@@ -1,5 +1,6 @@
 // A tour of the TxGold Business API in the Sandbox: rates, your account, a payment, a payment
-// request that a demo customer pays, a refund, and your transactions.
+// request that a demo customer pays, a refund, a recurring payment, your lanes, and your
+// transactions.
 //
 //   npm install @txgold/business
 //   TXGOLD_KEY_FILE=txgold-sandbox-mystore.key.json TXGOLD_ACCOUNT_ID=1000002 TXGOLD_CUSTOMER_ID=1000004 node tour.mjs
@@ -47,9 +48,27 @@ try {
   const refund = await client.payments.refund(received.id, { memo: 'SDK tour: a refund' });
   console.log(`Refunded ${refund.amount}: refund ${refund.id}`);
 
+  // Offer a monthly recurring payment; the demo customer approves it (the first payment), and the
+  // Sandbox runs the next month's charge now. Then end it.
+  const offer = await client.mandates.create({
+    accountId, amount: '0.25', periodMonths: 1, memo: 'SDK tour: a membership', tag: 'sdk-tour',
+  });
+  console.log(`Offered recurring payment ${offer.id}: ${offer.status}, ${offer.amount} ${offer.currency} a month`);
+  const member = await client.sandbox.approveMandate(offer.id, { payerAccountId: customerId });
+  console.log(`The customer approved it: ${member.status}, next due ${member.nextDueDate}`);
+  const renewal = await client.sandbox.chargeNow(offer.id);
+  console.log(`Charged the next month now: ${renewal.outcome}, payment ${renewal.paymentId}`);
+  const charges = await client.mandates.charges(offer.id);
+  console.log(`Charges: ${charges.map((c) => `#${c.periodNumber} ${c.status} ${c.amountTxg}`).join(', ')}`);
+  const ended = await client.mandates.cancel(offer.id, 'The SDK tour is over.');
+  console.log(`Ended it: ${ended.status}`);
+
+  const lanes = await client.lanes.list(accountId);
+  console.log(`Lanes: ${lanes.length ? lanes.map((l) => `${l.displayNumber} ${l.name}`).join(', ') : 'none yet (make them in the business portal)'}`);
+
   const page = await client.accounts.transactions(accountId, { limit: 5 });
   console.log('Latest transactions:');
-  for (const t of page.data) console.log(`  ${t.createdAt}  ${t.direction.padEnd(6)} ${t.amount.padStart(8)}  ${t.memo ?? ''}`);
+  for (const t of page.data) console.log(`  ${t.createdAt}  ${t.direction.padEnd(6)} ${t.amount.padStart(8)}  ${t.memo ?? ''}${t.mandateId ? `  (${t.mandateId} #${t.mandatePeriod})` : ''}`);
 } catch (error) {
   if (error instanceof TxGoldApiError) {
     console.error(`API error ${error.status} ${error.code}: ${error.detail ?? error.title} (request ${error.requestId})`);

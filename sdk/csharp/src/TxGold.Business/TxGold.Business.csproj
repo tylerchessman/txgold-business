@@ -10,7 +10,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
     <PackageId>TxGold.Business</PackageId>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <Authors>TxGold</Authors>
     <Description>TxGold Business API client: signed requests, payments, payment requests, holds, accounts.</Description>
     <PackageTags>txgold;payments;gold;api</PackageTags>

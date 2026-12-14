@@ -270,3 +270,68 @@ test('payments and requests send a lane, and transactions read lane, mandate and
   const t = page.data[0];
   assert.deepEqual([t.paymentRequestTag, t.mandateId, t.mandatePeriod, t.lane?.name], ['till-2', 'md_7', 3, 'Front door']);
 });
+
+test('mandates: create, get, list, charges and cancel send what the API expects', async () => {
+  const offer = { id: 'md_1', status: 'pending', approveUrl: 'https://app.txgold.money/m/md_1' };
+  const { sent, impl } = fakeFetch([
+    { status: 201, body: offer },
+    { status: 200, body: { ...offer, status: 'active' } },
+    { status: 200, body: { data: [offer], nextCursor: null } },
+    { status: 200, body: { data: [{ periodNumber: 1, status: 'paid', paidBy: 'member' }] } },
+    { status: 200, body: { ...offer, status: 'ended' } },
+    { status: 200, body: { ...offer, status: 'withdrawn' } },
+  ]);
+  const c = client(impl);
+  const created = await c.mandates.create({ accountId: '1000002', amount: '10.00', periodMonths: 1, memo: 'Gold club', tag: 'club' });
+  await c.mandates.get('md_1');
+  await c.mandates.list('1000002', { status: 'active', tag: 'club' });
+  const charges = await c.mandates.charges('md_1');
+  await c.mandates.cancel('md_1', 'Our dues are changing.');
+  await c.mandates.cancel('md_1');
+
+  assert.equal(created.approveUrl, offer.approveUrl);
+  assert.deepEqual(JSON.parse(Buffer.from(sent[0].body).toString('utf8')),
+    { accountId: '1000002', amount: '10.00', periodMonths: 1, memo: 'Gold club', tag: 'club' });
+  assert.equal(sent[0].url.pathname, '/v1/mandates');
+  assert.equal(sent[1].url.pathname, '/v1/mandates/md_1');
+  assert.equal(sent[2].url.search, '?accountId=1000002&status=active&tag=club');
+  assert.equal(sent[3].url.pathname, '/v1/mandates/md_1/charges');
+  assert.equal(charges[0].paidBy, 'member');
+  assert.equal(sent[4].url.pathname, '/v1/mandates/md_1/cancel');
+  assert.deepEqual(JSON.parse(Buffer.from(sent[4].body).toString('utf8')), { message: 'Our dues are changing.' });
+  assert.equal(sent[5].body.length, 0); // no message, no body
+  sent.forEach(assertSigned);
+});
+
+test('lanes: list returns the lanes', async () => {
+  const { sent, impl } = fakeFetch([{ status: 200, body: { data: [{ number: 1, displayNumber: '1000002-00001', name: 'Front' }] } }]);
+  const lanes = await client(impl).lanes.list('1000002');
+  assert.equal(sent[0].url.href, 'https://api.test/v1/lanes?accountId=1000002');
+  assert.equal(lanes[0].displayNumber, '1000002-00001');
+});
+
+test('sandbox: approveMandate, chargeNow and customers', async () => {
+  const { sent, impl } = fakeFetch([
+    { status: 200, body: { id: 'md_1', status: 'active' } },
+    { status: 200, body: { id: 'md_1', status: 'active' } },
+    { status: 200, body: { outcome: 'paid', periodNumber: 2, mandate: { id: 'md_1' } } },
+    { status: 200, body: { outcome: 'failed', failureReason: 'insufficient_balance', mandate: { id: 'md_1', status: 'past_due' } } },
+    { status: 200, body: { data: [{ id: '1000009', accountName: 'AcmeSandbox-Customer1', balance: '50.00' }] } },
+  ]);
+  const s = client(impl).sandbox;
+  await s.approveMandate('md_1');
+  await s.approveMandate('md_1', { payerAccountId: '1000009' });
+  const paid = await s.chargeNow('md_1');
+  const failed = await s.chargeNow('md_1', { emptyCustomerFirst: true });
+  const customers = await s.customers('1000002');
+
+  assert.equal(sent[0].url.pathname, '/v1/sandbox/mandates/md_1/approve');
+  assert.equal(sent[0].body.length, 0);
+  assert.deepEqual(JSON.parse(Buffer.from(sent[1].body).toString('utf8')), { payerAccountId: '1000009' });
+  assert.equal(sent[2].url.pathname, '/v1/sandbox/mandates/md_1/charge-now');
+  assert.equal(sent[2].body.length, 0);
+  assert.deepEqual(JSON.parse(Buffer.from(sent[3].body).toString('utf8')), { emptyCustomerFirst: true });
+  assert.deepEqual([paid.outcome, failed.mandate.status], ['paid', 'past_due']);
+  assert.equal(sent[4].url.href, 'https://api.test/v1/sandbox/customers?accountId=1000002');
+  assert.equal(customers[0].accountName, 'AcmeSandbox-Customer1');
+});

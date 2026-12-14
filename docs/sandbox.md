@@ -31,7 +31,8 @@ GET /v1/sandbox/customers?accountId={accountId}
               "displayName": "Demo Customer 1 (Acme Sandbox)", "balance": "48.50" } ] }
 ```
 
-Oldest first. The first is the one that pays an open request when you don't name a payer.
+Oldest first. The first is the one that pays an open request when you don't name a payer. SDKs:
+`sandbox.customers` / `Sandbox.CustomersAsync` (0.4.0 and later).
 
 ## Test money
 
@@ -93,6 +94,24 @@ and pays the first period. On the business portal's **Recurring payments** page,
 next period's payment at once instead of on its due date; tick **Empty the demo customer first**
 to see it fail and the plan go past due. The plan's due dates don't move. The Sandbox also takes
 due payments on schedule, as Production does.
+
+An offer made with [`POST /v1/mandates`](/guides/recurring-payments#with-the-api) has no
+`approveUrl` in the Sandbox. Have a demo customer approve it, which pays the first period, and then
+take the next period's payment now:
+
+```http
+POST /v1/sandbox/mandates/{id}/approve
+{ "payerAccountId": "1000004" }
+
+POST /v1/sandbox/mandates/{id}/charge-now
+{ "emptyCustomerFirst": true }
+```
+
+Both bodies are optional: leave out `payerAccountId` for your first demo customer, and
+`emptyCustomerFirst` for a charge that succeeds. Charge-now answers with its `outcome` (`paid`,
+`failed`, `ended`, `no_rate` or `skipped`) and the recurring payment as it now is. SDKs:
+`sandbox.approveMandate` / `sandbox.approve_mandate` / `Sandbox.ApproveMandateAsync`, and
+`sandbox.chargeNow` / `sandbox.charge_now` / `Sandbox.ChargeNowAsync`.
 
 ## What's the same
 

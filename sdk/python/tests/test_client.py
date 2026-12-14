@@ -259,3 +259,59 @@ def test_payments_and_requests_send_a_lane():
     assert json.loads(sent[0].content)["lane"] == 1
     assert json.loads(sent[1].content) == {"accountId": "1000004", "amount": "5.00", "lane": 4}
     assert payment["lane"]["number"] == 1 and request["lane"]["name"] == "Stall 4"
+
+
+def test_mandates_create_get_list_charges_cancel():
+    offer = {"id": "md_1", "status": "pending", "approveUrl": "https://app.txgold.money/m/md_1"}
+    sent, http = fake([(201, offer), (200, {**offer, "status": "active"}), (200, {"data": [offer], "nextCursor": None}),
+                       (200, {"data": [{"periodNumber": 1, "status": "paid", "paidBy": "member"}]}),
+                       (200, {**offer, "status": "ended"}), (200, {**offer, "status": "withdrawn"})])
+    m = client(http).mandates
+    created = m.create("1000002", Decimal("10"), period_months=1, memo="Gold club", currency="USD", max_txg="3.00", tag="club")
+    m.get("md_1")
+    page = m.list("1000002", status="active", tag="club")
+    charges = m.charges("md_1")
+    m.cancel("md_1", "Our dues are changing.")
+    m.cancel("md_1")
+
+    assert created["approveUrl"] == offer["approveUrl"] and len(page) == 1 and charges[0]["paidBy"] == "member"
+    assert json.loads(sent[0].content) == {"accountId": "1000002", "currency": "USD", "amount": "10.00", "periodMonths": 1,
+                                           "maxTxg": "3.00", "memo": "Gold club", "tag": "club"}
+    assert [r.url.path for r in sent] == ["/v1/mandates", "/v1/mandates/md_1", "/v1/mandates", "/v1/mandates/md_1/charges",
+                                          "/v1/mandates/md_1/cancel", "/v1/mandates/md_1/cancel"]
+    assert parse_qs(sent[2].url.query.decode()) == {"accountId": ["1000002"], "status": ["active"], "tag": ["club"]}
+    assert json.loads(sent[4].content) == {"message": "Our dues are changing."}
+    assert sent[5].content == b""
+    for request in sent:
+        assert_signed(request)
+    with pytest.raises(TypeError):
+        m.create("1000002", 10.0, period_months=1, memo="x")
+
+
+def test_lanes_list():
+    sent, http = fake([(200, {"data": [{"number": 1, "displayNumber": "1000002-00001", "name": "Front"}]})])
+    lanes = client(http).lanes.list("1000002")
+    assert str(sent[0].url) == "https://api.test/v1/lanes?accountId=1000002"
+    assert lanes[0]["displayNumber"] == "1000002-00001"
+
+
+def test_sandbox_approve_mandate_charge_now_customers():
+    sent, http = fake([(200, {"id": "md_1", "status": "active"}), (200, {"id": "md_1", "status": "active"}),
+                       (200, {"outcome": "paid", "periodNumber": 2, "mandate": {"id": "md_1"}}),
+                       (200, {"outcome": "failed", "failureReason": "insufficient_balance",
+                              "mandate": {"id": "md_1", "status": "past_due"}}),
+                       (200, {"data": [{"id": "1000009", "accountName": "AcmeSandbox-Customer1", "balance": "50.00"}]})])
+    s = client(http).sandbox
+    s.approve_mandate("md_1")
+    s.approve_mandate("md_1", "1000009")
+    paid = s.charge_now("md_1")
+    failed = s.charge_now("md_1", empty_customer_first=True)
+    customers = s.customers("1000002")
+
+    assert sent[0].url.path == "/v1/sandbox/mandates/md_1/approve" and sent[0].content == b""
+    assert json.loads(sent[1].content) == {"payerAccountId": "1000009"}
+    assert sent[2].url.path == "/v1/sandbox/mandates/md_1/charge-now" and sent[2].content == b""
+    assert json.loads(sent[3].content) == {"emptyCustomerFirst": True}
+    assert paid["outcome"] == "paid" and failed["mandate"]["status"] == "past_due"
+    assert str(sent[4].url) == "https://api.test/v1/sandbox/customers?accountId=1000002"
+    assert customers[0]["accountName"] == "AcmeSandbox-Customer1"

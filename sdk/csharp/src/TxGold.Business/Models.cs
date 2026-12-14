@@ -143,6 +143,96 @@ public sealed record Hold(
     DateTimeOffset? EndedAt,
     string? HoldUrl);
 
+/// <summary>
+/// One of a business's lanes (a register, a gate, a table). Lanes are made in the business portal.
+/// <see cref="DisplayNumber"/> is the lane as signs show it, e.g. 1000036-00001. <see cref="PaymentUrl"/> is its payment
+/// link: draw it as a QR code, adding &amp;Amt=12.50 to fix the amount. An inactive lane keeps its history, but new
+/// payments made to it get no lane.
+/// </summary>
+public sealed record Lane(
+    string AccountId,
+    int Number,
+    string DisplayNumber,
+    string Name,
+    bool IsActive,
+    string PaymentUrl,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>The member of a recurring payment. <see cref="AccountName"/> is their handle, without the @.</summary>
+public sealed record MandateMember(string AccountId, string? AccountName, string? DisplayName);
+
+/// <summary>
+/// A recurring payment (a membership, a subscription), or the offer of one until it is approved.
+/// <see cref="Status"/>: an offer is pending, expired or withdrawn (by you); approved, it is active, past_due (a
+/// charge failed; TxGold retries), cancelled (by the member), ended (by you, or an account closed), completed or
+/// lapsed. New values may be added. Dates (<see cref="FirstPaymentDate"/>, <see cref="NextDueDate"/>) are
+/// yyyy-MM-dd, UTC.
+/// </summary>
+public sealed record Mandate(
+    string Id,
+    string Status,
+    string AccountId,
+    MandateMember? Member,
+    string? WidgetId,
+    string? Tag,
+    string Memo,
+    string? MemoInternal,
+    string Currency,
+    [property: JsonConverter(typeof(MoneyConverter))] decimal Amount,
+    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? FirstAmountTxg,
+    [property: JsonConverter(typeof(MoneyConverter))] decimal MaxTxg,
+    int PeriodMonths,
+    int? MaxCharges,
+    int ChargesMade,
+    string? FirstPaymentDate,
+    string? NextDueDate,
+    DateTimeOffset? LastPaidAt,
+    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? LastPaidAmountTxg,
+    string? ApproveUrl,
+    DateTimeOffset? ExpiresAt,
+    DateTimeOffset? ApprovedAt,
+    DateTimeOffset? CancelledAt,
+    string? CancelMessage,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>
+/// One attempt to charge a recurring payment. <see cref="Status"/> is paid or failed. <see cref="FailureReason"/>:
+/// insufficient_balance, daily_send_limit_exceeded, member_account_inactive, above_max_txg or other.
+/// <see cref="PaidBy"/>: schedule or member. <see cref="DueDate"/> is yyyy-MM-dd, UTC.
+/// </summary>
+public sealed record MandateCharge(
+    int PeriodNumber,
+    string DueDate,
+    int Attempt,
+    string Status,
+    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? AmountTxg,
+    [property: JsonConverter(typeof(NullableMoneyConverter))] decimal? UsdPerTroyOunce,
+    string? FailureReason,
+    string? PaidBy,
+    string? PaymentId,
+    DateTimeOffset CreatedAt);
+
+/// <summary>
+/// What a Sandbox charge-now did. <see cref="Outcome"/>: paid, failed (now past_due), ended, no_rate (no current
+/// gold price: try again later) or skipped (nothing was due).
+/// </summary>
+public sealed record SandboxChargeNowResult(
+    string Outcome,
+    int? PeriodNumber,
+    string? PaymentId,
+    string? FailureReason,
+    string? FailureMessage,
+    Mandate Mandate);
+
+/// <summary>A Sandbox business's demo customer: an account that pays and approves on demand.</summary>
+public sealed record SandboxDemoCustomer(
+    string Id,
+    string AccountName,
+    string? DisplayName,
+    [property: JsonConverter(typeof(MoneyConverter))] decimal Balance);
+
 /// <summary>A captured hold and the payment that charged it.</summary>
 public sealed record HoldCaptureResult(Hold Hold, Payment Payment);
 
@@ -273,6 +363,42 @@ public sealed class HoldCreate
 
     /// <summary>Your own label (a pump, a device), never shown to the customer; up to 50 characters.</summary>
     public string? Tag { get; init; }
+}
+
+/// <summary>An offer of a recurring payment to make.</summary>
+public sealed class MandateCreate
+{
+    /// <summary>The business or charity account to be paid: one your key is attached to.</summary>
+    public required string AccountId { get; init; }
+
+    /// <summary>"TXG" (the default when null) or "USD": what <see cref="Amount"/> is in.</summary>
+    public string? Currency { get; init; }
+
+    /// <summary>What every period costs, in <see cref="Currency"/>; at most 2 decimal places.</summary>
+    [JsonConverter(typeof(MoneyConverter))]
+    public required decimal Amount { get; init; }
+
+    /// <summary>1 (monthly), 3 (quarterly) or 12 (yearly).</summary>
+    public required int PeriodMonths { get; init; }
+
+    /// <summary>How many payments it ends after, the first included: 2 to 120. Null: until cancelled.</summary>
+    public int? MaxCharges { get; init; }
+
+    /// <summary>USD only: the most TxGold any one charge may be. Default: the first payment plus 25%.</summary>
+    [JsonConverter(typeof(NullableMoneyConverter))]
+    public decimal? MaxTxg { get; init; }
+
+    /// <summary>On every payment; the member sees and approves it. Required, at most 100 characters.</summary>
+    public required string Memo { get; init; }
+
+    /// <summary>Your own reference, never shown to the member; up to 255 characters.</summary>
+    public string? MemoInternal { get; init; }
+
+    /// <summary>Your own label to list by, never shown to the member; up to 50 characters, not starting pw_.</summary>
+    public string? Tag { get; init; }
+
+    /// <summary>When the offer can no longer be approved. TXG: default 1 hour, at most 30 days. USD: default 15 minutes, at most 60.</summary>
+    public DateTimeOffset? ExpiresAt { get; init; }
 }
 
 /// <summary>What to charge a held hold.</summary>

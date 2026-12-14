@@ -119,6 +119,89 @@ public class ClientTests
         Assert.Contains("\"lane\":4", Encoding.UTF8.GetString(handler.Sent[1].Body));
     }
 
+    private static object MandateJson(string status) => new
+    {
+        id = "md_1", status, accountId = "1000002", member = (object?)null, widgetId = (string?)null, tag = "club", memo = "Gold club",
+        memoInternal = (string?)null, currency = "USD", amount = "10.00", firstAmountTxg = "2.27", maxTxg = "2.84", periodMonths = 1,
+        maxCharges = (int?)null, chargesMade = 0, firstPaymentDate = (string?)null, nextDueDate = (string?)null, lastPaidAt = (string?)null,
+        lastPaidAmountTxg = (string?)null, approveUrl = "https://app.txgold.money/m/md_1", expiresAt = "2026-12-14T16:00:00Z",
+        approvedAt = (string?)null, cancelledAt = (string?)null, cancelMessage = (string?)null,
+        createdAt = "2026-12-14T15:45:00Z", updatedAt = "2026-12-14T15:45:00Z",
+    };
+
+    [Fact]
+    public async Task Mandates_create_get_list_charges_cancel_send_what_the_API_expects()
+    {
+        var charge = new { periodNumber = 1, dueDate = "2026-12-14", attempt = 1, status = "paid", amountTxg = "2.27", usdPerTroyOunce = "4400.00",
+            failureReason = (string?)null, paidBy = "member", paymentId = "88", createdAt = "2026-12-14T15:46:00Z" };
+        var (client, handler) = Client(0,
+            Ok(MandateJson("pending"), HttpStatusCode.Created), Ok(MandateJson("active")),
+            Ok(new { data = new[] { MandateJson("active") }, nextCursor = (string?)null }),
+            Ok(new { data = new[] { charge } }), Ok(MandateJson("ended")), Ok(MandateJson("withdrawn")));
+
+        var offer = await client.Mandates.CreateAsync(new MandateCreate
+        {
+            AccountId = "1000002", Currency = "USD", Amount = 10m, PeriodMonths = 1, MaxTxg = 3m, Memo = "Gold club", Tag = "club",
+        });
+        await client.Mandates.GetAsync("md_1");
+        var page = await client.Mandates.ListAsync("1000002", status: "active", tag: "club");
+        var charges = await client.Mandates.ChargesAsync("md_1");
+        await client.Mandates.CancelAsync("md_1", "Our dues are changing.");
+        await client.Mandates.CancelAsync("md_1");
+
+        Assert.Equal(("pending", 10m, 2.84m, "https://app.txgold.money/m/md_1"), (offer.Status, offer.Amount, offer.MaxTxg, offer.ApproveUrl));
+        Assert.Single(page.Data);
+        Assert.Equal((1, "paid", 2.27m, 4400.00m, "member"), (charges[0].PeriodNumber, charges[0].Status, charges[0].AmountTxg, charges[0].UsdPerTroyOunce, charges[0].PaidBy));
+        string body = Encoding.UTF8.GetString(handler.Sent[0].Body);
+        Assert.Contains("\"amount\":\"10.00\"", body);
+        Assert.Contains("\"maxTxg\":\"3.00\"", body);
+        Assert.Contains("\"periodMonths\":1", body);
+        Assert.DoesNotContain("maxCharges", body);
+        Assert.Equal(["/v1/mandates", "/v1/mandates/md_1", "/v1/mandates", "/v1/mandates/md_1/charges", "/v1/mandates/md_1/cancel", "/v1/mandates/md_1/cancel"],
+            handler.Sent.Select(s => s.Uri.AbsolutePath));
+        Assert.Equal("?accountId=1000002&status=active&tag=club", handler.Sent[2].Uri.Query);
+        Assert.Equal("{\"message\":\"Our dues are changing.\"}", Encoding.UTF8.GetString(handler.Sent[4].Body));
+        Assert.Empty(handler.Sent[5].Body);
+        handler.Sent.ForEach(AssertSigned);
+    }
+
+    [Fact]
+    public async Task Lanes_list_returns_the_lanes()
+    {
+        var lane = new { accountId = "1000002", number = 1, displayNumber = "1000002-00001", name = "Front", isActive = true,
+            paymentUrl = "https://app.txgold.money/pay?Lane=00001", createdAt = "2026-12-08T10:00:00Z", updatedAt = "2026-12-08T10:00:00Z" };
+        var (client, handler) = Client(0, Ok(new { data = new[] { lane } }));
+        var lanes = await client.Lanes.ListAsync("1000002");
+        Assert.Equal("https://api.test/v1/lanes?accountId=1000002", handler.Sent[0].Uri.ToString());
+        Assert.Equal((1, "1000002-00001", true), (lanes[0].Number, lanes[0].DisplayNumber, lanes[0].IsActive));
+    }
+
+    [Fact]
+    public async Task Sandbox_approve_mandate_charge_now_and_customers()
+    {
+        var (client, handler) = Client(0,
+            Ok(MandateJson("active")), Ok(MandateJson("active")),
+            Ok(new { outcome = "paid", periodNumber = 2, paymentId = "89", mandate = MandateJson("active") }),
+            Ok(new { outcome = "failed", periodNumber = 3, failureReason = "insufficient_balance", mandate = MandateJson("past_due") }),
+            Ok(new { data = new[] { new { id = "1000009", accountName = "AcmeSandbox-Customer1", displayName = (string?)null, balance = "50.00" } } }));
+
+        await client.Sandbox.ApproveMandateAsync("md_1");
+        await client.Sandbox.ApproveMandateAsync("md_1", "1000009");
+        var paid = await client.Sandbox.ChargeNowAsync("md_1");
+        var failed = await client.Sandbox.ChargeNowAsync("md_1", emptyCustomerFirst: true);
+        var customers = await client.Sandbox.CustomersAsync("1000002");
+
+        Assert.Equal("/v1/sandbox/mandates/md_1/approve", handler.Sent[0].Uri.AbsolutePath);
+        Assert.Empty(handler.Sent[0].Body);
+        Assert.Equal("{\"payerAccountId\":\"1000009\"}", Encoding.UTF8.GetString(handler.Sent[1].Body));
+        Assert.Equal("/v1/sandbox/mandates/md_1/charge-now", handler.Sent[2].Uri.AbsolutePath);
+        Assert.Empty(handler.Sent[2].Body);
+        Assert.Equal("{\"emptyCustomerFirst\":true}", Encoding.UTF8.GetString(handler.Sent[3].Body));
+        Assert.Equal(("paid", "failed", "past_due"), (paid.Outcome, failed.Outcome, failed.Mandate.Status));
+        Assert.Equal("https://api.test/v1/sandbox/customers?accountId=1000002", handler.Sent[4].Uri.ToString());
+        Assert.Equal(("AcmeSandbox-Customer1", 50m), (customers[0].AccountName, customers[0].Balance));
+    }
+
     [Fact]
     public async Task A_GET_signs_its_query_string_as_sent()
     {

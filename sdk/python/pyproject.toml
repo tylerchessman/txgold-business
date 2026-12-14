@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "txgold-business"
-version = "0.3.0"
+version = "0.4.0"
 description = "TxGold Business API client: signed requests, payments, payment requests, holds, accounts."
 readme = "README.md"
 license = "MIT"
