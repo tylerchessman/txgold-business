@@ -82,6 +82,44 @@ public class ClientTests
     }
 
     [Fact]
+    public async Task Transactions_carry_their_lane_mandate_and_request_tag()
+    {
+        var row = new
+        {
+            id = "91", direction = "credit", amount = "12.00", fee = "0.12", counterparty = (object?)null, memo = "Box", memoInternal = (string?)null,
+            createdAt = "2026-12-01T10:00:00Z", paymentRequestId = "pr_1", paymentRequestTag = "till-2", mandateId = "md_7", mandatePeriod = 3,
+            lane = new { number = 2, name = "Front door" }, refundOf = (string?)null, refundId = (string?)null, balanceAfter = "100.00",
+            estimatedUsdValue = "52.80", actualUsdValue = (string?)null, usdPerTroyOunce = "4400.00",
+        };
+        var plain = new { id = "92", direction = "debit", amount = "1.00", createdAt = "2026-12-01T11:00:00Z" };
+        var (client, _) = Client(0, Ok(new { data = new object[] { row, plain }, nextCursor = (string?)null }));
+        var page = await client.Accounts.TransactionsAsync("1000002");
+
+        var t = page.Data[0];
+        Assert.Equal(("till-2", "md_7", 3, 2, "Front door", 4400.00m), (t.PaymentRequestTag, t.MandateId, t.MandatePeriod, t.Lane!.Number, t.Lane.Name, t.UsdPerTroyOunce));
+        var p = page.Data[1];
+        Assert.Equal((null, null, null, null), ((string?)p.PaymentRequestTag, (string?)p.MandateId, p.MandatePeriod, (PaymentLane?)p.Lane));
+    }
+
+    [Fact]
+    public async Task Payments_and_requests_send_and_read_a_lane()
+    {
+        var paid = new { id = "93", accountId = "1000002", destinationAccountId = "1000004", direction = "debit", amount = "1.25",
+            createdAt = "2026-12-01T11:00:00Z", paymentRequestTag = "till-2", holdId = "h_1", lane = new { number = 1, name = (string?)null } };
+        var request = new { id = "pr_2", status = "pending", accountId = "1000004", amount = "5.00", createdAt = "2026-12-01T11:00:00Z",
+            expiresAt = "2026-12-08T11:00:00Z", isOpen = true, lane = new { number = 4, name = "Stall 4" } };
+        var (client, handler) = Client(0, Ok(paid, HttpStatusCode.Created), Ok(request, HttpStatusCode.Created));
+
+        var payment = await client.Payments.CreateAsync(new PaymentCreate { AccountId = "1000002", DestinationAccountId = "1000004", Amount = 1.25m, Lane = 1 });
+        var created = await client.PaymentRequests.CreateAsync(new PaymentRequestCreate { AccountId = "1000004", Amount = 5m, Lane = 4 });
+
+        Assert.Equal(("till-2", "h_1", 1, (string?)null), (payment.PaymentRequestTag, payment.HoldId, payment.Lane!.Number, payment.Lane.Name));
+        Assert.Equal((4, "Stall 4"), (created.Lane!.Number, created.Lane.Name));
+        Assert.Contains("\"lane\":1", Encoding.UTF8.GetString(handler.Sent[0].Body));
+        Assert.Contains("\"lane\":4", Encoding.UTF8.GetString(handler.Sent[1].Body));
+    }
+
+    [Fact]
     public async Task A_GET_signs_its_query_string_as_sent()
     {
         var (client, handler) = Client(0, Ok(new { data = Array.Empty<object>(), nextCursor = (string?)null }));
