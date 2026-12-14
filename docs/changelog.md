@@ -8,13 +8,16 @@ for that version says what changed and how to update. Patch versions never do.
 
 ## 2026-12-14
 
-- **[Recurring payments through the API](/guides/recurring-payments#with-the-api):** your server
+- **[Memberships through the API](/guides/memberships-api):** your server
   can offer a membership or subscription with `POST /v1/mandates`, show its `approveUrl`, and poll
   until the member approves. Read, list, see the charges of, and end them with
   `GET /v1/mandates/{id}`, `GET /v1/mandates`, `GET /v1/mandates/{id}/charges` and
   `POST /v1/mandates/{id}/cancel`. The Sandbox approves as a demo customer with
   `POST /v1/sandbox/mandates/{id}/approve`, and takes the next payment with
   `POST /v1/sandbox/mandates/{id}/charge-now`.
+- [`mandate_ended`](/errors/mandate_ended) and [`not_pending`](/errors/not_pending) (409) are
+  now API errors too, not only the portal's.
+- **Agent Skills:** a new `txgold-memberships` skill teaches AI assistants the membership flow.
 - **SDKs 0.4.0** add `mandates` (create, get, list, charges, cancel), `lanes.list`, and the
   Sandbox's `approveMandate`, `chargeNow` and `customers`. Payments, payment requests and
   transactions gain `lane`, `paymentRequestTag`, `mandateId`, `mandatePeriod` and `holdId`

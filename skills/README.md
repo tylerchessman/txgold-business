@@ -10,6 +10,7 @@ and the patterns that keep money safe (idempotent retries, and waiting for a cus
 | [`txgold-business-api`](txgold-business-api/SKILL.md) | Clients and key files, request signing, Sandbox vs Production, conventions, errors, retries, accounts and rates. The base for the others |
 | [`txgold-payments`](txgold-payments/SKILL.md) | Sending payments, refunds, payment requests, open requests with a link or QR code |
 | [`txgold-holds`](txgold-holds/SKILL.md) | Hold, then charge what was used: pay at the pump, rentals, deposits |
+| [`txgold-memberships`](txgold-memberships/SKILL.md) | Memberships and subscriptions: an offer the customer approves once, then a payment every month, quarter or year |
 
 The assistant loads a skill when your request needs it: "add TxGold checkout to my Flask app",
 "write a pump controller that holds 100 TxGold and charges what was pumped".
@@ -24,12 +25,12 @@ claude plugin install txgold-business@txgold
 ```
 
 Or inside a session: `/plugin marketplace add tylerchessman/txgold-business`, then
-`/plugin install txgold-business@txgold`. To use them in one project only, copy the three folders
+`/plugin install txgold-business@txgold`. To use them in one project only, copy the four folders
 into that project's `.claude/skills/`.
 
 ### GitHub Copilot
 
-Copy the three `txgold-*` folders into your repository's `.github/skills/` (or `~/.copilot/skills/`
+Copy the four `txgold-*` folders into your repository's `.github/skills/` (or `~/.copilot/skills/`
 for all your projects). Copilot's agent mode, CLI and cloud agent pick them up from there.
 
 ```bash

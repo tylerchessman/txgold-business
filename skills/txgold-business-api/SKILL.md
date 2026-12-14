@@ -1,6 +1,6 @@
 ---
 name: txgold-business-api
-description: Write code against the TxGold Business API (api.txgold.money, api-sandbox.txgold.money), the REST API businesses use to send and receive TxGold, a gold-backed digital currency. Use this skill whenever code calls TxGold - setting up a client from a TxGold .key.json key file, signing requests (TxG-Key-Id / TxG-Timestamp / TxG-Signature, TXG1-ECDSA-P256-SHA256), choosing Sandbox or Production, handling TxGold error codes, retrying safely, looking up accounts, handles or rates, or funding Sandbox test accounts. Also use it when the user mentions the @txgold/business, txgold-business or TxGold.Business SDKs, or says "TxGold" in a coding task, even in passing. For holds, payments and payment requests, use it together with the txgold-holds and txgold-payments skills.
+description: Write code against the TxGold Business API (api.txgold.money, api-sandbox.txgold.money), the REST API businesses use to send and receive TxGold, a gold-backed digital currency. Use this skill whenever code calls TxGold - setting up a client from a TxGold .key.json key file, signing requests (TxG-Key-Id / TxG-Timestamp / TxG-Signature, TXG1-ECDSA-P256-SHA256), choosing Sandbox or Production, handling TxGold error codes, retrying safely, looking up accounts, handles or rates, or funding Sandbox test accounts. Also use it when the user mentions the @txgold/business, txgold-business or TxGold.Business SDKs, or says "TxGold" in a coding task, even in passing. For holds, payments, payment requests and memberships, use it together with the txgold-holds, txgold-payments and txgold-memberships skills.
 ---
 
 # TxGold Business API
@@ -17,6 +17,7 @@ and the Sandbox. The task-specific skills build on it:
 |---|---|
 | Send payments, refunds, ask to be paid (payment requests, QR codes, checkout) | `txgold-payments` |
 | Hold an amount, then charge what was used (fuel pumps, rentals, tabs) | `txgold-holds` |
+| Memberships and subscriptions: charge every month, quarter or year | `txgold-memberships` |
 
 Full docs: https://docs.txgold.money. The OpenAPI document: `https://api-sandbox.txgold.money/openapi/v1.json`.
 
@@ -174,13 +175,8 @@ does nothing new; a new timestamp is a new request, i.e. a second payment.
 
 ## Recurring payments
 
-`/v1/mandates` (SDK `mandates`, 0.4.0): your server offers a membership or subscription with
-`mandates.create` (`amount`, `currency` TXG or USD, `periodMonths` 1, 3 or 12, a required `memo` of
-at most 100 characters, optional `maxCharges`, `memoInternal`, `tag`, `expiresAt`). Show the
-returned `approveUrl` as a QR code or button **only to the customer it is for**: whoever opens it
-first approves it. Poll `mandates.get` until `status` is `active` (or `expired`). Terms can't be
-changed: `mandates.cancel(id, message)` and make a new one. `mandates.charges(id)` lists every
-payment and failed charge. There are no recurring-payment webhooks yet: poll.
+Memberships and subscriptions (`/v1/mandates`, SDK `mandates` from 0.4.0) have their own skill,
+`txgold-memberships`: use it for any offer, approval, member list, charge or cancellation.
 
 ## The Sandbox
 

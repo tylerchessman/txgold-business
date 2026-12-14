@@ -51,6 +51,7 @@ export default defineConfig({
           { text: 'Payments and refunds', link: '/guides/payments' },
           { text: 'Payment requests', link: '/guides/payment-requests' },
           { text: 'Holds', link: '/guides/holds' },
+          { text: 'Memberships through the API', link: '/guides/memberships-api' },
           { text: 'Accounts and history', link: '/guides/accounts' },
           { text: 'Rates', link: '/guides/rates' },
           { text: 'Idempotency and retries', link: '/guides/idempotency' },

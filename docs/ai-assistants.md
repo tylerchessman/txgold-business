@@ -15,9 +15,10 @@ This page gets you from nothing to a working Sandbox integration written by your
 | `txgold-business-api` | Clients and key files, request signing, Sandbox and Production, errors, retries, accounts and rates. The others build on it |
 | `txgold-payments` | Payments, refunds, payment requests, open requests with a link or QR code, checkout |
 | `txgold-holds` | Holds: approve first, then charge what was used. Pay at the pump, rentals, deposits |
+| `txgold-memberships` | Memberships: an offer the customer approves once in the app, then a payment every month, quarter or year |
 
 You don't pick a skill. The assistant loads the right one when your request mentions TxGold, a
-payment, a refund, a hold or a checkout.
+payment, a refund, a hold, a membership or a checkout.
 
 ## 1. Get a Sandbox key
 
@@ -47,17 +48,17 @@ mkdir -p .github/skills && cp -r /tmp/txgold-business/skills/txgold-* .github/sk
 ```
 
 ```text [Claude (claude.ai, desktop)]
-1. Download the three folders under skills/ from github.com/tylerchessman/txgold-business.
+1. Download the four folders under skills/ from github.com/tylerchessman/txgold-business.
 2. Zip each folder, with its SKILL.md at the top of the zip.
 3. Upload each zip under Settings → Capabilities → Skills.
-   Always include txgold-business-api: the other two build on it.
+   Always include txgold-business-api: the others build on it.
 ```
 
 :::
 
 In Claude Code you can also run `/plugin marketplace add tylerchessman/txgold-business`, then
 `/plugin install txgold-business@txgold`, inside a session. To keep the skills to one project, copy
-the three `skills/txgold-*` folders into that project's `.claude/skills/` instead.
+the four `skills/txgold-*` folders into that project's `.claude/skills/` instead.
 
 **Another assistant?** One that reads Agent Skills (`SKILL.md` files) can use the folders as they
 are. For one that doesn't, add the relevant `SKILL.md` files to its rules or context.
