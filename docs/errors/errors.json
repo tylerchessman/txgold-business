@@ -97,9 +97,8 @@
     "code": "not_pending",
     "status": 409,
     "title": "Not pending",
-    "portal": true,
-    "meaning": "Returned to the business portal and the phone app when a sign-in or approval was already decided or has expired.",
-    "fix": "Start the sign-in or change again."
+    "meaning": "The thing you're acting on has already been decided or has expired: a membership offer the Sandbox approve route can no longer approve (approved, expired or withdrawn), or, in the business portal and the phone app, a sign-in or approval.",
+    "fix": "Get it to see its status. For an offer, make a new one; for a sign-in or change, start it again."
   },
   {
     "code": "key_already_registered",
@@ -204,7 +203,7 @@
     "code": "payer_not_demo_customer",
     "status": 422,
     "title": "Payer is not a sandbox demo customer",
-    "meaning": "Sandbox only: `simulate pay` works only for requests sent to one of your business's demo customers, and for open requests paid by one.",
+    "meaning": "Sandbox only: `simulate pay` works only for requests sent to one of your business's demo customers, and for open requests paid by one. The same goes for approving a hold or a membership offer, and for a membership charge with `emptyCustomerFirst`.",
     "fix": "Create the request for one of the demo customers you were given with your Sandbox business. For an open request, name one of them as `payerAccountId`, or leave it out to use the first."
   },
   {
@@ -233,7 +232,7 @@
     "code": "rate_unavailable",
     "status": 503,
     "title": "Rate unavailable",
-    "meaning": "TxGold has no gold price to quote right now.",
+    "meaning": "TxGold has no gold price to quote right now. A USD membership offer also needs a gold price less than 6 hours old.",
     "fix": "Retry in a few minutes."
   },
   {
@@ -282,9 +281,8 @@
     "code": "mandate_ended",
     "status": 409,
     "title": "Recurring payment has ended",
-    "portal": true,
-    "meaning": "Returned to the business portal when you end, or charge in the Sandbox, a recurring payment that has already ended: the member cancelled it, it made all its payments, it lapsed, or an Admin ended it.",
-    "fix": "Nothing to do: no further payments will be taken. Reload the Recurring payments page to see its status. See [Memberships and monthly giving](/guides/recurring-payments)."
+    "meaning": "The membership (recurring payment) has already finished: the member cancelled it, it made all its payments, it lapsed, or it was ended. Or it was an offer that nobody approved, that expired, or that was withdrawn. Returned when you cancel one, or charge one in the Sandbox.",
+    "fix": "Nothing to do: no further payments will be taken. Get it, or reload the business portal's Recurring payments page, to see its status. See [Memberships through the API](/guides/memberships-api#withdraw-or-end-one)."
   },
   {
     "code": "capture_exceeds_hold",

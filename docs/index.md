@@ -30,6 +30,9 @@ features:
   - title: Holds
     details: Hold an amount with the customer's approval, then charge what was used. Pay at the pump, rentals, deposits.
     link: /guides/holds
+  - title: Memberships
+    details: Offer a plan from your own site. The member approves it once in the TxGold app; TxGold charges every month, quarter or year.
+    link: /guides/memberships-api
   - title: Signed requests, no shared secrets
     details: Each request is signed with your integration's own key. TxGold never sees your private key.
     link: /authentication

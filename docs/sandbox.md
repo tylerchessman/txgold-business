@@ -95,7 +95,7 @@ next period's payment at once instead of on its due date; tick **Empty the demo 
 to see it fail and the plan go past due. The plan's due dates don't move. The Sandbox also takes
 due payments on schedule, as Production does.
 
-An offer made with [`POST /v1/mandates`](/guides/recurring-payments#with-the-api) has no
+An offer made [through the API](/guides/memberships-api) has no
 `approveUrl` in the Sandbox. Have a demo customer approve it, which pays the first period, and then
 take the next period's payment now:
 
